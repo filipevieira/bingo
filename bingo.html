@@ -11,7 +11,7 @@
       --accent: #3366ff;
       --muted: #6c7a93;
       --picked: #ffd166;
-      --done: #d1e7dd;
+  --done: #ff2b2b; /* default marcado: vermelho (padrao) */
       --danger: #ff6b6b;
       --glass: rgba(255,255,255,0.6);
       --soft-dark: #0b1220; /* substitui o preto puro */
@@ -25,7 +25,7 @@
       --accent: #4dabf7;
       --muted: #9aa4c4;
       --picked: #ffb703;
-      --done: #0f5132;
+  /* --done removed here so user-selected highlight color isn't overridden in dark theme */
       color: #e6eef8;
     }
 
@@ -42,7 +42,7 @@
     .grid{flex:1;display:grid;grid-template-columns:88px repeat(15,1fr);grid-auto-rows:1fr;gap:8px;height:100%;align-content:stretch}
     .letterCell{display:flex;align-items:center;justify-content:center;font-weight:900;font-size:clamp(18px,2.4vw,28px);min-width:88px}
     .cell{display:flex;align-items:center;justify-content:center;border-radius:8px;font-weight:800;font-size:clamp(12px,2.2vw,18px);cursor:pointer;border:1px solid #e8eef9;background:linear-gradient(180deg,#fff,#f8fbff);height:100%;min-height:48px}
-    .cell.done{background:var(--done);color:#0f5132}
+  .cell.done{background:var(--done);color:#fff}
 
     .pickedFooter{display:flex;gap:10px;align-items:center;overflow:auto;padding:12px}
     .pickedChip{display:flex;align-items:center;justify-content:center;gap:8px;border-radius:12px;color:white;font-weight:900;padding:12px 16px;min-width:96px}
@@ -134,7 +134,10 @@
         <label>Tamanho da fonte dos números nos chips (px)</label>
         <input id="chipFontInput" type="number" value="20" />
         <label style="margin-top:8px">Tamanho da fonte dos números do painel (px)</label>
-        <input id="numFontInput" type="number" value="16" />
+        <input id="numFontInput" type="number" value="50" />
+  <label style="margin-top:8px">Cor de destaque do chip selecionado</label>
+  <input id="selectedColorInput" type="color" value="#ff2b2b" />
+        <label style="display:flex;align-items:center;gap:8px;margin-top:8px"><input id="onlyLastCheckbox" type="checkbox" /> Mostrar apenas o último sorteado</label>
       </div>
 
       <div class="section">
@@ -186,11 +189,16 @@
     const STORAGE_KEY = 'bingo_state_v1';
 
     const DEFAULTS = {
-      bigFont: 150,
+      bingoName: 'Bingo da Natura',
+      bigFont: 450,
       highlightMs: 3000,
       letters: ['B','I','N','G','O'],
       letterColors: ['#ff6b6b','#ff8c42','#ffd166','#6be4b8','#4dabf7'],
-      numFont: 16
+      numFont: 45,
+      selectedChipColor: '#ff2b2b',
+      onlyShowLast: true,
+      chipSize: 39,
+      chipFont: 15
     };
 
     // elementos
@@ -210,6 +218,8 @@
   const chipSizeInput = document.getElementById('chipSizeInput');
   const chipFontInput = document.getElementById('chipFontInput');
   const numFontInput = document.getElementById('numFontInput');
+    const selectedColorInput = document.getElementById('selectedColorInput');
+    const onlyLastCheckbox = document.getElementById('onlyLastCheckbox');
     const telaoFull = document.getElementById('telaoFull');
     const telaoLetter = document.getElementById('telaoLetter');
     const telaoNumber = document.getElementById('telaoNumber');
@@ -239,12 +249,14 @@
       bigFont: DEFAULTS.bigFont,
       highlightMs: DEFAULTS.highlightMs,
       numFont: DEFAULTS.numFont,
-      chipSize: 96,
-      chipFont: 20,
+  selectedChipColor: DEFAULTS.selectedChipColor,
+  onlyShowLast: DEFAULTS.onlyShowLast,
+      chipSize: DEFAULTS.chipSize || 96,
+      chipFont: DEFAULTS.chipFont || 20,
       footerOrder: 'recent', // 'recent' | 'oldest'
       autoCount: 5,
       autoInterval: 1000,
-      bingoName: document.title || 'Bingo local'
+      bingoName: DEFAULTS.bingoName || document.title || 'Bingo local'
     };
 
     // carregar estado
@@ -261,10 +273,18 @@
         if(typeof s.bigFont === 'number') state.bigFont = s.bigFont;
         if(typeof s.highlightMs === 'number') state.highlightMs = s.highlightMs;
   if(typeof s.numFont === 'number') state.numFont = s.numFont;
+    if(typeof s.selectedChipColor === 'string') state.selectedChipColor = s.selectedChipColor;
+    if(typeof s.onlyShowLast === 'boolean') state.onlyShowLast = s.onlyShowLast;
         if(typeof s.chipSize === 'number') state.chipSize = s.chipSize;
         if(typeof s.chipFont === 'number') state.chipFont = s.chipFont;
         if(typeof s.bingoName === 'string') state.bingoName = s.bingoName;
+  if(typeof s.selectedChipColor === 'string') state.selectedChipColor = s.selectedChipColor;
+  if(typeof s.onlyShowLast === 'boolean') state.onlyShowLast = s.onlyShowLast;
       }catch(e){ console.warn('Erro ao carregar estado', e); }
+    }
+
+    function applySelectedColor(){
+      try{ document.documentElement.style.setProperty('--done', state.selectedChipColor || DEFAULTS.selectedChipColor); }catch(e){}
     }
 
     function saveState(){
@@ -272,6 +292,7 @@
     }
 
     loadState();
+  applySelectedColor();
 
     // set auxiliar
     let pickedSet = new Set(state.picked || []);
@@ -282,7 +303,7 @@
       el.textContent = num;
       el.setAttribute('data-num', num);
       // aplicar tamanho da fonte dos números do painel (pode ser sobrescrito pelo CSS)
-      try{ el.style.fontSize = (Math.max(10, Number(state.numFont) || 16)) + 'px'; }catch(e){}
+      try{ el.style.fontSize = (Math.max(10, Number(state.numFont) || 50)) + 'px'; }catch(e){}
       // accessibility: act like a button
       el.setAttribute('role','button');
       el.setAttribute('aria-pressed','false');
@@ -334,7 +355,8 @@
     function updatePickedFooter(){
       pickedFooter.innerHTML = '';
       // mostrar mais recente primeiro
-  const list = (state.footerOrder === 'oldest') ? state.pickedOrder.slice() : state.pickedOrder.slice().reverse();
+  let list = (state.footerOrder === 'oldest') ? state.pickedOrder.slice() : state.pickedOrder.slice().reverse();
+  if(state.onlyShowLast){ list = list.slice(0,1); }
       const label = document.createElement('div');
       label.style.fontSize = '14px';
       label.style.color = 'var(--muted)';
@@ -346,7 +368,12 @@
         const idx = Math.min(4, Math.floor((num-1)/15));
         const chip = document.createElement('div');
         chip.className = 'pickedChip';
-        const bg = (state.letterColors && state.letterColors[idx]) ? state.letterColors[idx] : '#666';
+        // por padrão usar a cor da letra; porém se este chip for o mais recente e houver selectedChipColor, usar destaque
+        const defaultBg = (state.letterColors && state.letterColors[idx]) ? state.letterColors[idx] : '#666';
+        let bg = defaultBg;
+        const mostRecent = (state.footerOrder === 'oldest') ? state.pickedOrder[state.pickedOrder.length-1] : state.pickedOrder[0];
+        // Note: quando invertido (recent), list[0] é o mais recente
+        if(state.selectedChipColor && num === mostRecent){ bg = state.selectedChipColor; }
         chip.style.background = bg;
         chip.style.minWidth = (state.chipSize || 96) + 'px';
         chip.style.height = (state.chipSize || 96) + 'px';
@@ -368,10 +395,16 @@
       state.bigFont = DEFAULTS.bigFont;
       state.numFont = DEFAULTS.numFont;
       state.highlightMs = DEFAULTS.highlightMs;
+      state.bingoName = DEFAULTS.bingoName || state.bingoName;
+      state.selectedChipColor = DEFAULTS.selectedChipColor;
+      state.onlyShowLast = DEFAULTS.onlyShowLast;
+      state.chipSize = DEFAULTS.chipSize || state.chipSize;
+      state.chipFont = DEFAULTS.chipFont || state.chipFont;
       state.picked = [];
       state.pickedOrder = [];
       pickedSet = new Set();
       saveState();
+      try{ applySelectedColor(); }catch(e){}
       renderGrid();
     }
 
@@ -410,6 +443,8 @@
       bigFontInput.value = state.bigFont || DEFAULTS.bigFont;
       highlightMsInput.value = state.highlightMs || DEFAULTS.highlightMs;
       if(numFontInput) numFontInput.value = state.numFont || DEFAULTS.numFont || 16;
+  if(selectedColorInput) selectedColorInput.value = state.selectedChipColor || DEFAULTS.selectedChipColor || '#ffd166';
+  if(onlyLastCheckbox) onlyLastCheckbox.checked = !!state.onlyShowLast;
       for(let i=0;i<5;i++){ if(colorInputs[i]) colorInputs[i].value = state.letterColors[i] || DEFAULTS.letterColors[i]; if(letterInputs[i]) letterInputs[i].value = state.letters[i] || DEFAULTS.letters[i]; }
       // ARIA: mark as dialog and focus first input
       try{ configModal.setAttribute('role','dialog'); configModal.setAttribute('aria-modal','true'); }catch(e){}
@@ -422,12 +457,15 @@
       state.bigFont = Number(bigFontInput.value) || state.bigFont;
       state.highlightMs = Number(highlightMsInput.value) || state.highlightMs;
       state.numFont = Number(numFontInput.value) || state.numFont || DEFAULTS.numFont;
-      state.chipSize = Number(chipSizeInput.value) || state.chipSize || 96;
+      state.chipSize = Number(chipSizeInput.value) || state.chipSize || 45;
       state.chipFont = Number(chipFontInput.value) || state.chipFont || 20;
       const orderSel = document.getElementById('orderSelect');
       if(orderSel) state.footerOrder = orderSel.value || state.footerOrder;
+      if(selectedColorInput) state.selectedChipColor = selectedColorInput.value || state.selectedChipColor;
+      if(onlyLastCheckbox) state.onlyShowLast = !!onlyLastCheckbox.checked;
       for(let i=0;i<5;i++){ if(colorInputs[i]) state.letterColors[i] = colorInputs[i].value; if(letterInputs[i]) state.letters[i] = letterInputs[i].value || state.letters[i]; }
       saveState();
+      try{ applySelectedColor(); }catch(e){}
       configModal.style.display = 'none';
       renderGrid();
     });
@@ -450,7 +488,9 @@
     // atualizar preview enquanto usuário ajusta chip size/font
     if(chipSizeInput) chipSizeInput.addEventListener('input', ()=>{ const v = Number(chipSizeInput.value)||96; state.chipSize = v; updatePickedFooter(); });
     if(chipFontInput) chipFontInput.addEventListener('input', ()=>{ const v = Number(chipFontInput.value)||20; state.chipFont = v; updatePickedFooter(); });
-  if(numFontInput) numFontInput.addEventListener('input', ()=>{ const v = Number(numFontInput.value)||16; state.numFont = v; /* atualizar apenas os cells visuais */ const cells = gridEl.querySelectorAll('.cell'); cells.forEach(c=>{ c.style.fontSize = (Math.max(10, v)) + 'px'; }); });
+  if(numFontInput) numFontInput.addEventListener('input', ()=>{ const v = Number(numFontInput.value)||50; state.numFont = v; /* atualizar apenas os cells visuais */ const cells = gridEl.querySelectorAll('.cell'); cells.forEach(c=>{ c.style.fontSize = (Math.max(10, v)) + 'px'; }); });
+  if(selectedColorInput) selectedColorInput.addEventListener('input', ()=>{ state.selectedChipColor = selectedColorInput.value || state.selectedChipColor; updatePickedFooter(); try{ applySelectedColor(); }catch(e){} });
+    if(onlyLastCheckbox) onlyLastCheckbox.addEventListener('change', ()=>{ state.onlyShowLast = !!onlyLastCheckbox.checked; updatePickedFooter(); });
     const autoCountInput = document.getElementById('autoCountInput');
     const autoIntervalInput = document.getElementById('autoIntervalInput');
 
@@ -513,6 +553,7 @@
       // salvar escolha no estado
       state.theme = next;
       saveState();
+      try{ applySelectedColor(); }catch(e){}
     });
 
     // esconder telao ao clicar
@@ -552,6 +593,8 @@
         if(typeof parsed.bigFont === 'number') state.bigFont = parsed.bigFont;
         if(typeof parsed.highlightMs === 'number') state.highlightMs = parsed.highlightMs;
   if(typeof parsed.numFont === 'number') state.numFont = parsed.numFont;
+    if(typeof parsed.selectedChipColor === 'string') state.selectedChipColor = parsed.selectedChipColor;
+    if(typeof parsed.onlyShowLast === 'boolean') state.onlyShowLast = parsed.onlyShowLast;
         if(typeof parsed.chipFont === 'number') state.chipFont = parsed.chipFont;
         if(typeof parsed.chipSize === 'number') state.chipSize = parsed.chipSize;
         if(typeof parsed.footerOrder === 'string') state.footerOrder = parsed.footerOrder;
@@ -559,6 +602,7 @@
         // recompute pickedSet
         pickedSet = new Set(state.picked || state.pickedOrder || []);
         saveState();
+  try{ applySelectedColor(); }catch(e){}
         renderGrid();
         alert('Importação concluída');
       }catch(e){ alert('Falha ao importar: '+(e.message||e)); }
