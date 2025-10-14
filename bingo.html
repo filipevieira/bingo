@@ -3,588 +3,626 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>Bingo Local</title>
+  <title>Bingo local</title>
   <style>
     :root{
-      --bg:#f6f7fb;
-      --card:#ffffff;
-      --accent:#3366ff;
-      --muted:#9aa4c4;
-      --picked:#ffd166;
-      --done:#d1e7dd;
-      --danger:#ff6b6b;
-      font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
-    }
-    /* modo escuro */
-    [data-theme="dark"]{ --bg:#071024; --card:#071428; --accent:#4dabf7; --muted:#9aa4c4; --picked:#ffb703; --done:#0f5132; --danger:#ff6b6b; color:#e6eef8 }
-  html,body{height:100%;margin:0;background:var(--bg);color:#102a43}
-  /* ocupar toda a altura e evitar scroll; painel em coluna */
-  .app{height:100vh;display:flex;flex-direction:column;padding:12px}
-  header{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;flex:0 0 auto}
-    h1{font-size:20px;margin:0}
-    .settings{display:flex;gap:8px;align-items:center}
-    .controls{display:flex;gap:8px;align-items:center}
-    .btn{background:var(--card);border:1px solid #e6eef8;padding:8px 12px;border-radius:8px;cursor:pointer;display:inline-flex;gap:8px;align-items:center}
-    .btn.primary{background:var(--accent);color:white;border-color:transparent}
-    .btn.warn{background:var(--danger);color:white}
-    label.small{font-size:13px;color:var(--muted)}
-    .board{background:var(--card);border-radius:12px;padding:14px;box-shadow:0 6px 18px rgba(16,42,67,0.06)}
-  /* layout principal: letras à esquerda e grade à direita, tudo dentro da viewport */
-  main.board{flex:1;display:flex;gap:10px;overflow:hidden}
-  .letters{display:flex;flex-direction:column;gap:6px;width:84px;flex:0 0 84px;align-items:flex-start}
-  .letters input{width:56px;padding:8px;border-radius:8px;border:1px solid #e6eef8;text-align:center;font-weight:800;font-size:18px}
-  /* a grade agora tem uma primeira coluna fixa para as letras + 15 colunas de números */
-  .grid{flex:1;display:grid;grid-template-columns:80px repeat(15,1fr);grid-auto-rows:1fr;gap:6px;height:100%;align-content:stretch}
-  .letterCell{display:flex;align-items:center;justify-content:center;font-weight:900;font-size:clamp(18px,2.4vw,28px);min-width:80px;border-radius:6px;background:transparent}
-  .cell{background:linear-gradient(180deg,#fff,#f8fbff);display:flex;align-items:center;justify-content:center;border-radius:6px;font-weight:800;font-size:clamp(10px,2.2vw,18px);cursor:pointer;border:1px solid #e8eef9;user-select:none;height:100%}
-    .cell.picked{background:var(--picked);box-shadow:inset 0 -6px 12px rgba(0,0,0,0.04)}
-    .cell.done{background:var(--done);color:#0f5132}
-    .cell:active{transform:scale(.98)}
-    .meta{display:flex;gap:8px;align-items:center;margin-top:12px;justify-content:space-between}
-    .legend{font-size:13px;color:var(--muted)}
-    /* full-screen overlay */
-    .overlay{position:fixed;inset:0;background:rgba(4,10,28,0.85);display:flex;align-items:center;justify-content:center;z-index:60;color:white;flex-direction:column;padding:24px;visibility:hidden;opacity:0;transition:opacity .18s ease,visibility .18s}
-    .overlay.show{visibility:visible;opacity:1}
-    .overlay .big{font-size:140px;font-weight:900;letter-spacing:6px;text-shadow:0 10px 30px rgba(0,0,0,0.4)}
-    .overlay small{margin-top:10px;opacity:.8}
-  /* footer para números sorteados (visível e grande para telão) */
-  .pickedFooter{flex:0 0 auto;margin-top:8px;display:flex;gap:10px;align-items:center;overflow:auto;padding:12px;background:transparent}
-  .pickedChip{min-width:140px;padding:18px 18px;border-radius:12px;color:white;font-weight:900;display:flex;gap:10px;align-items:center;justify-content:center;font-size:28px;flex:0 0 auto;box-shadow:0 6px 18px rgba(16,42,67,0.08)}
-  .pickedChip .letter{opacity:0.95;font-size:26px}
-  .pickedChip .num{font-size:30px}
-    /* responsive */
-    @media (max-width:900px){
-      /* reduzir tamanho das letras e gaps para telas menores */
-      .letters{width:64px}
-      .letters input{width:46px;padding:6px;font-size:16px}
-      .cell{font-size:clamp(9px,3.2vw,16px)}
-      .overlay .big{font-size:64px}
+      --bg: #f6f7fb;
+      --card: #ffffff;
+      --accent: #3366ff;
+      --muted: #6c7a93;
+      --picked: #ffd166;
+  --done: #ff2b2b; /* default marcado: vermelho (padrao) */
+      --danger: #ff6b6b;
+      --glass: rgba(255,255,255,0.6);
+      --soft-dark: #0b1220; /* substitui o preto puro */
+      --smooth-shadow: 0 8px 30px rgba(16,42,67,0.08);
+      font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
     }
 
-    /* cores para chips - definidas no JS também */
-    .blink{animation:blink 1s steps(2,start) infinite}
-    @keyframes blink{50%{opacity:0}100%{opacity:1}}
-    .telao-full{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:9999;color:white}
+    [data-theme="dark"]{
+      --bg: linear-gradient(180deg,#031026,#071428);
+      --card: linear-gradient(180deg,#071428,#061227);
+      --accent: #4dabf7;
+      --muted: #9aa4c4;
+      --picked: #ffb703;
+  /* --done removed here so user-selected highlight color isn't overridden in dark theme */
+      color: #e6eef8;
+    }
+
+    html,body{height:100%;margin:0;background:var(--bg);color:#102a43}
+    .app{height:100vh;display:flex;flex-direction:column;padding:12px}
+    header{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+    h1{font-size:20px;margin:0}
+    .controls{display:flex;gap:8px;align-items:center}
+    .btn{background:var(--card);border:1px solid rgba(0,0,0,0.04);padding:8px 12px;border-radius:8px;cursor:pointer}
+    .btn.primary{background:var(--accent);color:#fff}
+    .btn.warn{background:var(--danger);color:#fff}
+
+    .board{flex:1;display:flex;flex-direction:column;min-width:0}
+    .grid{flex:1;display:grid;grid-template-columns:88px repeat(15,1fr);grid-auto-rows:1fr;gap:8px;height:100%;align-content:stretch}
+    .letterCell{display:flex;align-items:center;justify-content:center;font-weight:900;font-size:clamp(18px,2.4vw,28px);min-width:88px}
+    .cell{display:flex;align-items:center;justify-content:center;border-radius:8px;font-weight:800;font-size:clamp(12px,2.2vw,18px);cursor:pointer;border:1px solid #e8eef9;background:linear-gradient(180deg,#fff,#f8fbff);height:100%;min-height:48px}
+  .cell.done{background:var(--done);color:#fff}
+
+    .pickedFooter{display:flex;gap:10px;align-items:center;overflow:auto;padding:12px}
+    .pickedChip{display:flex;align-items:center;justify-content:center;gap:8px;border-radius:12px;color:white;font-weight:900;padding:12px 16px;min-width:96px}
+
+    /* modal moderno */
+    #configModal{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:linear-gradient(rgba(10,12,16,0.45),rgba(10,12,16,0.55));backdrop-filter:blur(6px);z-index:120}
+    #configModal>div{background:var(--card);padding:18px;border-radius:12px;box-shadow:var(--smooth-shadow);max-width:520px;width:100%}
+    #configModal h3{margin:0 0 10px;color:var(--accent)}
+    #configModal .section{margin-bottom:12px}
+    #configModal label{display:block;color:var(--muted);margin-bottom:6px}
+    #configModal input[type="text"], #configModal input[type="number"]{width:100%;padding:8px;border-radius:8px;border:1px solid rgba(0,0,0,0.06)}
+    #configModal .colors{display:flex;gap:8px}
+
+    /* telao (overlay suave, não preto puro) */
+    .telao-full{position:fixed;inset:0;display:none;align-items:center;justify-content:center;z-index:9999;color:white}
+    .telao-inner{display:flex;align-items:center;gap:24px;text-align:center}
+    .telao-letter{font-weight:900}
+    .footer-row{display:flex;align-items:center;gap:12px}
+
+    @media (max-width:720px){ .grid{grid-template-columns:64px repeat(15,1fr)} }
   </style>
 </head>
 <body>
   <div class="app">
     <header>
-      <h1>Bingo local</h1>
+      <h1 id="appTitle">Bingo local</h1>
       <div class="controls">
-        <div style="display:flex;flex-direction:column;align-items:flex-end">
-          <div style="display:flex;gap:12px;align-items:center">
-            <div style="display:flex;flex-direction:column;align-items:flex-end;margin-right:6px">
-              <div style="font-weight:800"><strong id="pickedCount">0</strong> sorteados</div>
-              <div style="font-size:12px;color:var(--muted)">Clique em um número para destacar</div>
-            </div>
-            <button class="btn" id="configBtn" title="Configurações">Config</button>
-            <button class="btn" id="bigScreenBtn" title="Abrir telão">Telão</button>
-            <button class="btn" id="themeBtn" title="Alternar tema">☀️</button>
-            <button class="btn warn" id="resetBtn" title="Redefinir sorteio">Redefinir</button>
-          </div>
+        <div style="display:flex;flex-direction:column;align-items:flex-end;margin-right:12px">
+          <div style="font-weight:800"><strong id="pickedCount">0</strong> sorteados</div>
+          <div style="font-size:12px;color:var(--muted)">Clique em um número para sortear/destacar</div>
         </div>
+  <button class="btn primary" id="drawBtn" title="Sortear número">Sortear</button>
+  <button class="btn" id="openTelaoBtn" title="Abrir telão">Abrir telão</button>
+  <button class="btn" id="startAutoBtn" title="Iniciar auto-draw">Iniciar auto</button>
+  <button class="btn" id="stopAutoBtn" title="Parar auto-draw" disabled>Parar auto</button>
+  <button class="btn" id="configBtn" title="Configurações">Config</button>
+  <button class="btn" id="themeBtn" title="Alternar tema">☀️</button>
+  <button class="btn warn" id="resetBtn" title="Redefinir">Redefinir</button>
       </div>
     </header>
-
     <main class="board">
-      <section style="flex:1;min-width:0;display:flex;flex-direction:column">
-        <div class="grid" id="grid" role="grid" aria-label="Números de bingo">
-          <!-- cells geradas por JS; a primeira coluna será as letras editáveis -->
-        </div>
+      <section style="flex:1;display:flex;flex-direction:column;min-width:0">
+        <div id="grid" class="grid" role="grid" aria-label="Números de bingo"></div>
       </section>
-    </main>
 
-      <div style="display:flex;gap:12px;align-items:center;margin-top:10px">
+      <div class="footer-row" style="margin-top:10px">
         <label class="small">Série</label>
         <input id="seriesInput" style="width:120px;padding:6px;border-radius:6px;border:1px solid #e6eef8" placeholder="Ex: 2025A" />
-        <label class="small">Valor da cartela</label>
+        <label class="small">Valor</label>
         <input id="ticketValueInput" style="width:100px;padding:6px;border-radius:6px;border:1px solid #e6eef8" placeholder="R$0,00" />
         <label class="small">Prêmio</label>
         <input id="prizeInput" style="width:160px;padding:6px;border-radius:6px;border:1px solid #e6eef8" placeholder="Ex: R$1.000" />
       </div>
 
-      <div class="pickedFooter" id="pickedFooter" aria-live="polite">
-        <!-- chips geradas pelo JS -->
+      <div id="pickedFooter" class="pickedFooter" aria-live="polite"></div>
+    </main>
+  </div>
+
+  <!-- Modal de configuração -->
+  <div id="configModal">
+    <div>
+      <h3>Configurações</h3>
+      <div class="section">
+        <label>Nome do bingo</label>
+        <input id="bingoNameInput" type="text" value="Bingo local" />
       </div>
 
-    </div>
+      <div class="section">
+        <label>Tamanho do texto do telão (px)</label>
+        <input id="bigFontInput" type="number" value="150" />
+        <label>Tempo de destaque (ms)</label>
+        <input id="highlightMsInput" type="number" value="3000" />
+      </div>
 
-      <!-- Modal de configuração simples -->
-      <div id="configModal" style="position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,0.5);z-index:120">
-        <div style="background:var(--card);padding:20px;border-radius:10px;min-width:360px">
-          <h3>Configurações</h3>
-          <div style="display:flex;flex-direction:column;gap:8px">
-            <label class="small">Nome do bingo</label>
-            <input id="bingoNameInput" type="text" value="Bingo local" style="width:100%;padding:6px" />
-            <label class="small">Tamanho do texto do telão (px)</label>
-            <input id="bigFontInput" type="number" value="48" style="width:100px;padding:6px" />
-            <label class="small">Tempo de destaque (ms)</label>
-            <input id="highlightMsInput" type="number" value="5000" style="width:100px;padding:6px" />
-            <label class="small">Cores das letras (B I N G O)</label>
-            <div style="display:flex;gap:8px;align-items:center">
-              <input id="color0" type="color" title="Cor B" style="width:48px;height:36px;padding:0;border-radius:6px" />
-              <input id="color1" type="color" title="Cor I" style="width:48px;height:36px;padding:0;border-radius:6px" />
-              <input id="color2" type="color" title="Cor N" style="width:48px;height:36px;padding:0;border-radius:6px" />
-              <input id="color3" type="color" title="Cor G" style="width:48px;height:36px;padding:0;border-radius:6px" />
-              <input id="color4" type="color" title="Cor O" style="width:48px;height:36px;padding:0;border-radius:6px" />
-            </div>
-            <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px">
-              <button class="btn" id="closeConfigBtn">Fechar</button>
-            </div>
-          </div>
+      <div class="section">
+        <label>Cores das letras (B I N G O)</label>
+        <div class="colors">
+          <input id="color0" type="color" value="#ff6b6b" />
+          <input id="color1" type="color" value="#ff8c42" />
+          <input id="color2" type="color" value="#ffd166" />
+          <input id="color3" type="color" value="#6be4b8" />
+          <input id="color4" type="color" value="#4dabf7" />
         </div>
       </div>
 
-  <div class="overlay" id="overlay" role="dialog" aria-modal="true">
-    <div class="big" id="overlayNumber">1</div>
-    <small id="overlayLetter">B</small>
+      <div class="section">
+        <label>Tamanho dos chips (px)</label>
+        <input id="chipSizeInput" type="number" value="96" />
+        <label>Tamanho da fonte dos números nos chips (px)</label>
+        <input id="chipFontInput" type="number" value="20" />
+        <label style="margin-top:8px">Tamanho da fonte dos números do painel (px)</label>
+        <input id="numFontInput" type="number" value="50" />
+  <label style="margin-top:8px">Cor de destaque do chip selecionado</label>
+  <input id="selectedColorInput" type="color" value="#ff2b2b" />
+        <label style="display:flex;align-items:center;gap:8px;margin-top:8px"><input id="onlyLastCheckbox" type="checkbox" /> Mostrar apenas o último sorteado</label>
+      </div>
+
+      <div class="section">
+        <label>Letras (coluna)</label>
+        <div style="display:flex;gap:8px">
+          <input id="letter0" type="text" maxlength="2" value="B" />
+          <input id="letter1" type="text" maxlength="2" value="I" />
+          <input id="letter2" type="text" maxlength="2" value="N" />
+          <input id="letter3" type="text" maxlength="2" value="G" />
+          <input id="letter4" type="text" maxlength="2" value="O" />
+        </div>
+      </div>
+
+      <div class="section">
+        <label>Auto-draw</label>
+        <div style="display:flex;gap:8px;align-items:center">
+          <input id="autoCountInput" type="number" value="5" style="width:80px" />
+          <input id="autoIntervalInput" type="number" value="1000" style="width:100px" />
+          <span style="font-size:12px;color:var(--muted)">quantidade / intervalo(ms)</span>
+        </div>
+      </div>
+
+      <div class="section">
+        <label>Ordenação do rodapé</label>
+        <select id="orderSelect">
+          <option value="recent">Mais recente primeiro</option>
+          <option value="oldest">Mais antigo primeiro</option>
+        </select>
+      </div>
+
+      <div style="display:flex;justify-content:flex-end;gap:8px">
+        <button class="btn" id="cancelConfigBtn">Cancelar</button>
+        <button class="btn" id="exportBtn">Exportar</button>
+        <label class="btn" style="cursor:pointer;padding:8px 12px;border-radius:8px;background:var(--card);border:1px solid rgba(0,0,0,0.04)"><input id="importFile" type="file" accept="application/json" style="display:none" />Importar</label>
+        <button class="btn primary" id="saveConfigBtn">Salvar</button>
+      </div>
+    </div>
   </div>
 
-  
+  <div id="telaoFull" class="telao-full"><div class="telao-inner"><div class="telao-letter" id="telaoLetter"></div><div class="telao-number" id="telaoNumber"></div></div></div>
 
   <script>
-    // Contrato simples:
+  (function(){
+    // Contrato curto:
     // - inputs: clique em célula com número 1-75
-    // - saída: overlay em tela cheia por 5s mostrando número e letra; marca como 'done' depois
-    // - erro: nada complexo; funciona offline
+    // - saída: overlay (telão) mostrando letra+número por highlightMs
+    // - persistência: localStorage em STORAGE_KEY
 
-    (function(){
-  const gridEl = document.getElementById('grid');
-  const pickedFooter = document.getElementById('pickedFooter');
-  const overlay = document.getElementById('overlay');
-  const overlayNumber = document.getElementById('overlayNumber');
-  const overlayLetter = document.getElementById('overlayLetter');
-  const pickedCountEl = document.getElementById('pickedCount');
-  const resetBtn = document.getElementById('resetBtn');
-  const editLettersBtn = document.getElementById('editLettersBtn');
-  // lettersInputs removidos do DOM; usaremos lettersValues e criaremos inputs dentro da grade
-  let lettersValues = ['B','I','N','G','O'];
-  const bingoNameInput = document.getElementById('bingoNameInput');
-  const colorInputs = [document.getElementById('color0'),document.getElementById('color1'),document.getElementById('color2'),document.getElementById('color3'),document.getElementById('color4')];
+    const STORAGE_KEY = 'bingo_state_v1';
+
+    const DEFAULTS = {
+      bingoName: 'Bingo da Natura',
+      bigFont: 450,
+      highlightMs: 3000,
+      letters: ['B','I','N','G','O'],
+      letterColors: ['#ff6b6b','#ff8c42','#ffd166','#6be4b8','#4dabf7'],
+      numFont: 45,
+      selectedChipColor: '#ff2b2b',
+      onlyShowLast: true,
+      chipSize: 39,
+      chipFont: 15
+    };
+
+    // elementos
+    const gridEl = document.getElementById('grid');
+    const pickedFooter = document.getElementById('pickedFooter');
+    const pickedCountEl = document.getElementById('pickedCount');
+    const resetBtn = document.getElementById('resetBtn');
+    const configBtn = document.getElementById('configBtn');
+    const configModal = document.getElementById('configModal');
+    const saveConfigBtn = document.getElementById('saveConfigBtn');
+    const cancelConfigBtn = document.getElementById('cancelConfigBtn');
+    const bingoNameInput = document.getElementById('bingoNameInput');
+    const colorInputs = [document.getElementById('color0'),document.getElementById('color1'),document.getElementById('color2'),document.getElementById('color3'),document.getElementById('color4')];
+    const letterInputs = [document.getElementById('letter0'),document.getElementById('letter1'),document.getElementById('letter2'),document.getElementById('letter3'),document.getElementById('letter4')];
+    const bigFontInput = document.getElementById('bigFontInput');
+    const highlightMsInput = document.getElementById('highlightMsInput');
+  const chipSizeInput = document.getElementById('chipSizeInput');
+  const chipFontInput = document.getElementById('chipFontInput');
+  const numFontInput = document.getElementById('numFontInput');
+    const selectedColorInput = document.getElementById('selectedColorInput');
+    const onlyLastCheckbox = document.getElementById('onlyLastCheckbox');
+    const telaoFull = document.getElementById('telaoFull');
+    const telaoLetter = document.getElementById('telaoLetter');
+    const telaoNumber = document.getElementById('telaoNumber');
+    const themeBtn = document.getElementById('themeBtn');
     const seriesInput = document.getElementById('seriesInput');
     const ticketValueInput = document.getElementById('ticketValueInput');
     const prizeInput = document.getElementById('prizeInput');
-    const themeBtn = document.getElementById('themeBtn');
+  const drawBtn = document.getElementById('drawBtn');
+    const openTelaoBtn = document.getElementById('openTelaoBtn');
+    const startAutoBtn = document.getElementById('startAutoBtn');
+    const stopAutoBtn = document.getElementById('stopAutoBtn');
 
-  // manter ordem e cores: array de objetos {num, colorIndex}
-  let pickedOrder = [];
+    // ARIA attributes for main controls
+    try{
+      if(configBtn) configBtn.setAttribute('aria-haspopup','dialog');
+      if(drawBtn) drawBtn.setAttribute('aria-label','Sortear número');
+      if(resetBtn) resetBtn.setAttribute('aria-label','Redefinir sorteio');
+      if(themeBtn) themeBtn.setAttribute('aria-label','Alternar tema');
+    }catch(e){}
 
-  // paleta simples (é usada também em inline style dos chips)
-  const PALETTE = ['#ff6b6b','#ff8c42','#ffd166','#6be4b8','#4dabf7','#6f42c1','#f45b9b','#3ddc97','#ff9f1c','#00b4d8'];
+    // estado
+    let state = {
+      picked: [],           // conjunto (array) de números marcados
+      pickedOrder: [],      // ordem em que foram sorteados (apêndice no final)
+      letters: DEFAULTS.letters.slice(),
+      letterColors: DEFAULTS.letterColors.slice(),
+      bigFont: DEFAULTS.bigFont,
+      highlightMs: DEFAULTS.highlightMs,
+      numFont: DEFAULTS.numFont,
+  selectedChipColor: DEFAULTS.selectedChipColor,
+  onlyShowLast: DEFAULTS.onlyShowLast,
+      chipSize: DEFAULTS.chipSize || 96,
+      chipFont: DEFAULTS.chipFont || 20,
+      footerOrder: 'recent', // 'recent' | 'oldest'
+      autoCount: 5,
+      autoInterval: 1000,
+      bingoName: DEFAULTS.bingoName || document.title || 'Bingo local'
+    };
 
-  let overlayTimer = null;
-  let picked = new Set();
-  let highlightMs = 5000;
-  let bigFont = 48;
-  let letterColors = ['#ff6b6b','#ff8c42','#ffd166','#6be4b8','#4dabf7'];
-  let bingoName = document.title || 'Bingo local';
+    // carregar estado
+    function loadState(){
+      try{
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if(!raw) return;
+        const s = JSON.parse(raw);
+        if(!s) return;
+        if(Array.isArray(s.picked)) state.picked = s.picked.filter(n=>Number.isFinite(n) || typeof n==='number');
+        if(Array.isArray(s.pickedOrder)) state.pickedOrder = s.pickedOrder.slice();
+        if(Array.isArray(s.letters)) state.letters = s.letters.slice(0,5);
+        if(Array.isArray(s.letterColors)) state.letterColors = s.letterColors.slice(0,5);
+        if(typeof s.bigFont === 'number') state.bigFont = s.bigFont;
+        if(typeof s.highlightMs === 'number') state.highlightMs = s.highlightMs;
+  if(typeof s.numFont === 'number') state.numFont = s.numFont;
+    if(typeof s.selectedChipColor === 'string') state.selectedChipColor = s.selectedChipColor;
+    if(typeof s.onlyShowLast === 'boolean') state.onlyShowLast = s.onlyShowLast;
+        if(typeof s.chipSize === 'number') state.chipSize = s.chipSize;
+        if(typeof s.chipFont === 'number') state.chipFont = s.chipFont;
+        if(typeof s.bingoName === 'string') state.bingoName = s.bingoName;
+  if(typeof s.selectedChipColor === 'string') state.selectedChipColor = s.selectedChipColor;
+  if(typeof s.onlyShowLast === 'boolean') state.onlyShowLast = s.onlyShowLast;
+      }catch(e){ console.warn('Erro ao carregar estado', e); }
+    }
 
-      function makeCell(num){
-        const el = document.createElement('div');
-        el.className = 'cell';
-        el.textContent = num;
-        el.setAttribute('data-num', num);
-        el.tabIndex = 0;
-        el.addEventListener('click', onCellClick);
-        el.addEventListener('keydown', (e)=>{ if(e.key==='Enter' || e.key===' ') onCellClick(e); });
-        return el;
-      }
+    function applySelectedColor(){
+      try{ document.documentElement.style.setProperty('--done', state.selectedChipColor || DEFAULTS.selectedChipColor); }catch(e){}
+    }
 
-      function renderGrid(){
-        gridEl.innerHTML = '';
-        // construir 5 linhas, cada linha começa com a letra (coluna fixa) seguida por 15 números
-        for(let r=0;r<5;r++){
-          // letter cell
-          const letterCell = document.createElement('div');
-          letterCell.className = 'letterCell';
-          const letterText = (lettersValues[r] || ['B','I','N','G','O'][r]).toUpperCase();
-          letterCell.textContent = letterText;
-          // aplicar cor configurada
-          if(letterColors[r]) letterCell.style.color = letterColors[r];
-          gridEl.appendChild(letterCell);
-          // 15 números para a linha
-          for(let c=0;c<15;c++){
-            const n = r*15 + c + 1;
-            const cell = makeCell(n);
-            gridEl.appendChild(cell);
-          }
+    function saveState(){
+      try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }catch(e){ console.warn('Erro ao salvar estado', e); }
+    }
+
+    loadState();
+  applySelectedColor();
+
+    // set auxiliar
+    let pickedSet = new Set(state.picked || []);
+
+    function makeCell(num){
+      const el = document.createElement('div');
+      el.className = 'cell';
+      el.textContent = num;
+      el.setAttribute('data-num', num);
+      // aplicar tamanho da fonte dos números do painel (pode ser sobrescrito pelo CSS)
+      try{ el.style.fontSize = (Math.max(10, Number(state.numFont) || 50)) + 'px'; }catch(e){}
+      // accessibility: act like a button
+      el.setAttribute('role','button');
+      el.setAttribute('aria-pressed','false');
+      el.tabIndex = 0;
+      el.addEventListener('click', onCellClick);
+      el.addEventListener('keydown', (e)=>{ if(e.key==='Enter' || e.key===' ') onCellClick(e); });
+      return el;
+    }
+
+    function renderGrid(){
+      gridEl.innerHTML = '';
+      for(let r=0;r<5;r++){
+        const letterCell = document.createElement('div');
+        letterCell.className = 'letterCell';
+        letterCell.textContent = (state.letters[r]||DEFAULTS.letters[r]).toUpperCase();
+        if(state.letterColors && state.letterColors[r]) letterCell.style.color = state.letterColors[r];
+        gridEl.appendChild(letterCell);
+        for(let c=0;c<15;c++){
+          const n = r*15 + c + 1;
+          const cell = makeCell(n);
+          if(pickedSet.has(n)) cell.classList.add('done');
+          gridEl.appendChild(cell);
         }
-        applyMarked();
       }
+      updatePickedFooter();
+    }
 
-      // --- persistência local ---
-      const STORAGE_KEY = 'bingo_state_v1';
-
-      function saveState(){
-        try{
-          const state = {
-            picked: Array.from(picked),
-            pickedOrder: pickedOrder,
-            letters: lettersValues.slice(0,5),
-            series: seriesInput.value || '',
-            ticketValue: ticketValueInput.value || '',
-            prize: prizeInput.value || '',
-          theme: document.documentElement.getAttribute('data-theme') || '',
-          highlightMs: highlightMs,
-          bigFont: bigFont
-          ,letterColors: letterColors,
-          bingoName: bingoName
-          };
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-        }catch(e){ console.warn('Falha ao salvar estado', e); }
+    function onCellClick(e){
+      const el = e.currentTarget;
+      const num = Number(el.getAttribute('data-num'));
+      if(pickedSet.has(num)){
+        pickedSet.delete(num);
+        state.picked = Array.from(pickedSet);
+        state.pickedOrder = state.pickedOrder.filter(x=>x!==num);
+        el.classList.remove('done');
+        el.setAttribute('aria-pressed','false');
+      } else {
+        pickedSet.add(num);
+        state.picked = Array.from(pickedSet);
+        state.pickedOrder.push(num);
+        el.classList.add('done');
+        el.setAttribute('aria-pressed','true');
+        showTelao(num);
       }
+      saveState();
+      updatePickedFooter();
+    }
 
-      function loadState(){
-        try{
-          const raw = localStorage.getItem(STORAGE_KEY);
-          if(!raw) return;
-          const state = JSON.parse(raw);
-          if(state && Array.isArray(state.picked)){
-            picked = new Set(state.picked.filter(n=>Number.isFinite(n) || typeof n === 'number'));
-          }
-          if(state && Array.isArray(state.pickedOrder)){
-            pickedOrder = state.pickedOrder.slice();
-          }
-          if(state && Array.isArray(state.letters)){
-            state.letters.slice(0,5).forEach((v,i)=>{ if(v!=null) lettersValues[i] = v || lettersValues[i]; });
-          }
-          if(state && state.series) seriesInput.value = state.series;
-          if(state && state.ticketValue) ticketValueInput.value = state.ticketValue;
-          if(state && state.prize) prizeInput.value = state.prize;
-          if(state && state.theme) document.documentElement.setAttribute('data-theme', state.theme);
-          if(state && state.highlightMs) highlightMs = state.highlightMs;
-          if(state && state.bigFont) bigFont = state.bigFont;
-          if(state && Array.isArray(state.letterColors) && state.letterColors.length>=5) letterColors = state.letterColors.slice(0,5);
-          if(state && state.bingoName) { bingoName = state.bingoName; document.title = bingoName; try{ document.querySelector('header h1').textContent = bingoName; }catch(e){} }
-        }catch(e){ console.warn('Falha ao carregar estado', e); }
-      }
+    function updatePickedFooter(){
+      pickedFooter.innerHTML = '';
+      // mostrar mais recente primeiro
+  let list = (state.footerOrder === 'oldest') ? state.pickedOrder.slice() : state.pickedOrder.slice().reverse();
+  if(state.onlyShowLast){ list = list.slice(0,1); }
+      const label = document.createElement('div');
+      label.style.fontSize = '14px';
+      label.style.color = 'var(--muted)';
+      label.style.minWidth = '200px';
+      label.textContent = 'Últimas dezenas sorteadas:';
+      pickedFooter.appendChild(label);
 
-      function onCellClick(e){
-        const el = e.currentTarget;
-        const num = Number(el.getAttribute('data-num'));
-        if(picked.has(num)){
-          // desmarcar imediatamente
-          removePicked(num);
-          updateCount();
-          return;
+      list.forEach(num=>{
+        const idx = Math.min(4, Math.floor((num-1)/15));
+        const chip = document.createElement('div');
+        chip.className = 'pickedChip';
+        // por padrão usar a cor da letra; porém se este chip for o mais recente e houver selectedChipColor, usar destaque
+        const defaultBg = (state.letterColors && state.letterColors[idx]) ? state.letterColors[idx] : '#666';
+        let bg = defaultBg;
+        const mostRecent = (state.footerOrder === 'oldest') ? state.pickedOrder[state.pickedOrder.length-1] : state.pickedOrder[0];
+        // Note: quando invertido (recent), list[0] é o mais recente
+        if(state.selectedChipColor && num === mostRecent){ bg = state.selectedChipColor; }
+        chip.style.background = bg;
+        chip.style.minWidth = (state.chipSize || 96) + 'px';
+        chip.style.height = (state.chipSize || 96) + 'px';
+        chip.style.fontSize = (state.chipFont || 20) + 'px';
+        chip.style.display = 'inline-flex';
+        chip.style.flexDirection = 'column';
+        chip.style.justifyContent = 'center';
+        chip.style.alignItems = 'center';
+        chip.innerHTML = `<div class="letter">${(state.letters[idx]||DEFAULTS.letters[idx]).toUpperCase()}</div><div class="num">${num}</div>`;
+        pickedFooter.appendChild(chip);
+      });
+
+      if(pickedCountEl) pickedCountEl.textContent = state.pickedOrder.length;
+    }
+
+    function resetToDefaults(){
+      state.letters = DEFAULTS.letters.slice();
+      state.letterColors = DEFAULTS.letterColors.slice();
+      state.bigFont = DEFAULTS.bigFont;
+      state.numFont = DEFAULTS.numFont;
+      state.highlightMs = DEFAULTS.highlightMs;
+      state.bingoName = DEFAULTS.bingoName || state.bingoName;
+      state.selectedChipColor = DEFAULTS.selectedChipColor;
+      state.onlyShowLast = DEFAULTS.onlyShowLast;
+      state.chipSize = DEFAULTS.chipSize || state.chipSize;
+      state.chipFont = DEFAULTS.chipFont || state.chipFont;
+      state.picked = [];
+      state.pickedOrder = [];
+      pickedSet = new Set();
+      saveState();
+      try{ applySelectedColor(); }catch(e){}
+      renderGrid();
+    }
+
+    resetBtn.addEventListener('click', ()=>{ if(confirm('Redefinir sorteio e restaurar padrões?')) resetToDefaults(); });
+
+    // sortear um número aleatório não marcado
+    function drawRandom(){
+      const remaining = [];
+      for(let i=1;i<=75;i++) if(!pickedSet.has(i)) remaining.push(i);
+      if(remaining.length===0){ alert('Todos os números já foram sorteados'); return; }
+      const choice = remaining[Math.floor(Math.random()*remaining.length)];
+      // simular clique
+      pickedSet.add(choice);
+      state.picked = Array.from(pickedSet);
+      state.pickedOrder.push(choice);
+      saveState();
+      updatePickedFooter();
+      // destacar na grade
+      const el = gridEl.querySelector(`[data-num='${choice}']`);
+      if(el) el.classList.add('done');
+      showTelao(choice);
+    }
+
+    if(drawBtn) drawBtn.addEventListener('click', drawRandom);
+    if(openTelaoBtn) openTelaoBtn.addEventListener('click', ()=>{
+      // criar conteúdo simples para a nova janela que escuta storage e mostra última dezena
+  const html = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Telão</title><style>html,body{height:100%;margin:0;background:#03071a;color:white;display:flex;align-items:center;justify-content:center} .wrap{display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center} .letter{font-weight:900;font-size:96px} .num{font-weight:900;font-size:96px}</style></head><body><div class="wrap"><div class="letter" id="letter"></div><div class="num" id="num"></div></div><script>const STORAGE_KEY='${STORAGE_KEY}'; function renderFromStorage(){ try{ const raw=localStorage.getItem(STORAGE_KEY); if(!raw) return; const s=JSON.parse(raw); if(!s) return; const last = (s.pickedOrder && s.pickedOrder.length)? s.pickedOrder[s.pickedOrder.length-1] : null; if(last){ const idx=Math.min(4,Math.floor((last-1)/15)); const letters=s.letters||['B','I','N','G','O']; const colors=s.letterColors||['#ff6b6b','#ff8c42','#ffd166','#6be4b8','#4dabf7']; document.getElementById('letter').textContent=(letters[idx]||'').toUpperCase(); document.getElementById('num').textContent=last; document.body.style.background=colors[idx]||'#000'; } }catch(e){} } window.addEventListener('storage', renderFromStorage); renderFromStorage();<\/script></body></html>`;
+      const blob = new Blob([html], { type: 'text/html' });
+      const url = URL.createObjectURL(blob);
+      window.open(url, '_blank');
+    });
+
+    // modal handlers
+    configBtn.addEventListener('click', ()=>{
+      bingoNameInput.value = state.bingoName || 'Bingo local';
+      bigFontInput.value = state.bigFont || DEFAULTS.bigFont;
+      highlightMsInput.value = state.highlightMs || DEFAULTS.highlightMs;
+      if(numFontInput) numFontInput.value = state.numFont || DEFAULTS.numFont || 16;
+  if(selectedColorInput) selectedColorInput.value = state.selectedChipColor || DEFAULTS.selectedChipColor || '#ffd166';
+  if(onlyLastCheckbox) onlyLastCheckbox.checked = !!state.onlyShowLast;
+      for(let i=0;i<5;i++){ if(colorInputs[i]) colorInputs[i].value = state.letterColors[i] || DEFAULTS.letterColors[i]; if(letterInputs[i]) letterInputs[i].value = state.letters[i] || DEFAULTS.letters[i]; }
+      // ARIA: mark as dialog and focus first input
+      try{ configModal.setAttribute('role','dialog'); configModal.setAttribute('aria-modal','true'); }catch(e){}
+      configModal.style.display = 'flex';
+      try{ (document.getElementById('bingoNameInput')||configModal.querySelector('input')) .focus(); }catch(e){}
+    });
+    cancelConfigBtn.addEventListener('click', ()=>{ configModal.style.display = 'none'; });
+    saveConfigBtn.addEventListener('click', ()=>{
+      state.bingoName = bingoNameInput.value || state.bingoName;
+      state.bigFont = Number(bigFontInput.value) || state.bigFont;
+      state.highlightMs = Number(highlightMsInput.value) || state.highlightMs;
+      state.numFont = Number(numFontInput.value) || state.numFont || DEFAULTS.numFont;
+      state.chipSize = Number(chipSizeInput.value) || state.chipSize || 45;
+      state.chipFont = Number(chipFontInput.value) || state.chipFont || 20;
+      const orderSel = document.getElementById('orderSelect');
+      if(orderSel) state.footerOrder = orderSel.value || state.footerOrder;
+      if(selectedColorInput) state.selectedChipColor = selectedColorInput.value || state.selectedChipColor;
+      if(onlyLastCheckbox) state.onlyShowLast = !!onlyLastCheckbox.checked;
+      for(let i=0;i<5;i++){ if(colorInputs[i]) state.letterColors[i] = colorInputs[i].value; if(letterInputs[i]) state.letters[i] = letterInputs[i].value || state.letters[i]; }
+      saveState();
+      try{ applySelectedColor(); }catch(e){}
+      configModal.style.display = 'none';
+      renderGrid();
+    });
+
+    // close modal with ESC
+    document.addEventListener('keydown', (ev)=>{
+      try{
+        if(ev.key === 'Escape' && configModal && configModal.style.display === 'flex'){
+          configModal.style.display = 'none';
         }
+      }catch(e){}
+    });
 
-        // mostrar overlay grande
-        const letter = getLetterForNumber(num);
-        overlayNumber.textContent = num;
-        overlayLetter.textContent = letter + ' — número';
-        overlay.classList.add('show');
-        // marcar como temporariamente destacado
-        setPickedVisual(num, true);
+    // preservar seleção do select quando abrir modal
+    configBtn.addEventListener('click', ()=>{
+      const orderSel = document.getElementById('orderSelect');
+      if(orderSel) orderSel.value = state.footerOrder || 'recent';
+    });
 
-        // limpar timer anterior se houver
-        if(overlayTimer) clearTimeout(overlayTimer);
+    // atualizar preview enquanto usuário ajusta chip size/font
+    if(chipSizeInput) chipSizeInput.addEventListener('input', ()=>{ const v = Number(chipSizeInput.value)||96; state.chipSize = v; updatePickedFooter(); });
+    if(chipFontInput) chipFontInput.addEventListener('input', ()=>{ const v = Number(chipFontInput.value)||20; state.chipFont = v; updatePickedFooter(); });
+  if(numFontInput) numFontInput.addEventListener('input', ()=>{ const v = Number(numFontInput.value)||50; state.numFont = v; /* atualizar apenas os cells visuais */ const cells = gridEl.querySelectorAll('.cell'); cells.forEach(c=>{ c.style.fontSize = (Math.max(10, v)) + 'px'; }); });
+  if(selectedColorInput) selectedColorInput.addEventListener('input', ()=>{ state.selectedChipColor = selectedColorInput.value || state.selectedChipColor; updatePickedFooter(); try{ applySelectedColor(); }catch(e){} });
+    if(onlyLastCheckbox) onlyLastCheckbox.addEventListener('change', ()=>{ state.onlyShowLast = !!onlyLastCheckbox.checked; updatePickedFooter(); });
+    const autoCountInput = document.getElementById('autoCountInput');
+    const autoIntervalInput = document.getElementById('autoIntervalInput');
 
-        overlayTimer = setTimeout(()=>{
-          overlay.classList.remove('show');
-          // marca como sorteado (done)
-          addPicked(num);
-          updateCount();
-        }, 5000);
-      }
+    // auto draw state
+    let autoTimer = null;
+    let autoRemaining = 0;
 
-      function setPickedVisual(num, on){
-        const cell = gridEl.querySelector(`[data-num='${num}']`);
-        if(!cell) return;
-        cell.classList.toggle('picked', !!on);
-      }
+    function startAutoDraw(){
+      const count = Number(autoCountInput?.value) || state.autoCount || 1;
+      const interval = Number(autoIntervalInput?.value) || state.autoInterval || 1000;
+      if(count <= 0){ alert('Quantidade inválida'); return; }
+      state.autoCount = count; state.autoInterval = interval; saveState();
+      autoRemaining = count;
+      if(startAutoBtn) startAutoBtn.disabled = true;
+      if(stopAutoBtn) stopAutoBtn.disabled = false;
+      autoTimer = setInterval(()=>{
+        if(autoRemaining <= 0){ stopAutoDraw(); return; }
+        drawRandom();
+        autoRemaining--;
+        if(autoRemaining <= 0) stopAutoDraw();
+      }, interval);
+    }
 
-      function applyMarked(){
-        for(let i=1;i<=75;i++){
-          const cell = gridEl.querySelector(`[data-num='${i}']`);
-          if(!cell) continue;
-          cell.classList.toggle('done', picked.has(i));
-          cell.classList.remove('picked');
-        }
-        renderPickedFooter();
-      }
+    function stopAutoDraw(){
+      if(autoTimer) clearInterval(autoTimer);
+      autoTimer = null;
+      if(startAutoBtn) startAutoBtn.disabled = false;
+      if(stopAutoBtn) stopAutoBtn.disabled = true;
+    }
 
-      function updateCount(){
-        pickedCountEl.textContent = picked.size;
-      }
+    if(startAutoBtn) startAutoBtn.addEventListener('click', startAutoDraw);
+    if(stopAutoBtn) stopAutoBtn.addEventListener('click', stopAutoDraw);
 
-      function addPicked(num){
-        if(picked.has(num)) return;
-        picked.add(num);
-        const colorIndex = pickedOrder.length % PALETTE.length;
-        pickedOrder.push({num: num, colorIndex: colorIndex});
-        applyMarked();
+    // telão: usa cor da letra, mas suaviza o fundo (não preto puro)
+    let telaoTimeout = null;
+    function showTelao(num){
+      try{
+        const idx = Math.min(4, Math.floor((num-1)/15));
+        const bgColor = (state.letterColors && state.letterColors[idx]) ? state.letterColors[idx] : '#222';
+        telaoLetter.textContent = (state.letters[idx]||DEFAULTS.letters[idx]).toUpperCase();
+        telaoNumber.textContent = num;
+        telaoLetter.style.fontSize = `${Math.max(48, state.bigFont)}px`;
+        telaoNumber.style.fontSize = `${Math.max(48, state.bigFont)}px`;
+
+        // escolha de background suave: aplicar um degradê baseado na cor
+        telaoFull.style.background = `linear-gradient(180deg, rgba(11,12,16,0.18), rgba(11,12,16,0.28)), ${bgColor}`;
+        telaoFull.style.display = 'flex';
+
+        if(telaoTimeout) clearTimeout(telaoTimeout);
+        telaoTimeout = setTimeout(()=>{ telaoFull.style.display = 'none'; renderGrid(); }, state.highlightMs || DEFAULTS.highlightMs);
+      }catch(e){ console.warn('Erro no showTelao', e); }
+    }
+
+    // tema
+    themeBtn.addEventListener('click', ()=>{
+      const cur = document.documentElement.getAttribute('data-theme');
+      const next = cur === 'dark' ? '' : 'dark';
+      document.documentElement.setAttribute('data-theme', next);
+      themeBtn.textContent = next === 'dark' ? '🌙' : '☀️';
+      // salvar escolha no estado
+      state.theme = next;
+      saveState();
+      try{ applySelectedColor(); }catch(e){}
+    });
+
+    // esconder telao ao clicar
+    telaoFull.addEventListener('click', ()=>{ telaoFull.style.display = 'none'; if(telaoTimeout) clearTimeout(telaoTimeout); });
+
+    // iniciar
+    renderGrid();
+
+    // --- Export / Import ---
+    const exportBtn = document.getElementById('exportBtn');
+    const importFile = document.getElementById('importFile');
+
+    function exportState(){
+      try{
+        const data = JSON.stringify(state, null, 2);
+        const blob = new Blob([data], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = (state.bingoName || 'bingo') + '_state.json';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+      }catch(e){ alert('Falha ao exportar: '+e.message); }
+    }
+
+    function importStateFromText(txt){
+      try{
+        const parsed = JSON.parse(txt);
+        // validação simples: deve ter pickedOrder ou picked
+        if(!parsed) throw new Error('Arquivo inválido');
+        if(Array.isArray(parsed.pickedOrder)) state.pickedOrder = parsed.pickedOrder.slice();
+        if(Array.isArray(parsed.picked)) state.picked = parsed.picked.slice();
+        if(Array.isArray(parsed.letters)) state.letters = parsed.letters.slice(0,5);
+        if(Array.isArray(parsed.letterColors)) state.letterColors = parsed.letterColors.slice(0,5);
+        if(typeof parsed.bigFont === 'number') state.bigFont = parsed.bigFont;
+        if(typeof parsed.highlightMs === 'number') state.highlightMs = parsed.highlightMs;
+  if(typeof parsed.numFont === 'number') state.numFont = parsed.numFont;
+    if(typeof parsed.selectedChipColor === 'string') state.selectedChipColor = parsed.selectedChipColor;
+    if(typeof parsed.onlyShowLast === 'boolean') state.onlyShowLast = parsed.onlyShowLast;
+        if(typeof parsed.chipFont === 'number') state.chipFont = parsed.chipFont;
+        if(typeof parsed.chipSize === 'number') state.chipSize = parsed.chipSize;
+        if(typeof parsed.footerOrder === 'string') state.footerOrder = parsed.footerOrder;
+        if(typeof parsed.bingoName === 'string') state.bingoName = parsed.bingoName;
+        // recompute pickedSet
+        pickedSet = new Set(state.picked || state.pickedOrder || []);
         saveState();
-  // atualizar telão se aberto
-        try{ if(typeof bigScreenWin !== 'undefined' && bigScreenWin && !bigScreenWin.closed) renderBigScreen(); }catch(e){}
-        // flash no telão quando sortear
-        try{ if(typeof bigScreenWin !== 'undefined' && bigScreenWin && !bigScreenWin.closed) showFullFlash(num); }catch(e){}
-      }
+  try{ applySelectedColor(); }catch(e){}
+        renderGrid();
+        alert('Importação concluída');
+      }catch(e){ alert('Falha ao importar: '+(e.message||e)); }
+    }
 
-      function removePicked(num){
-        if(!picked.has(num)) return;
-        picked.delete(num);
-        pickedOrder = pickedOrder.filter(i=>i.num !== num);
-        applyMarked();
-        saveState();
-        try{ if(typeof bigScreenWin !== 'undefined' && bigScreenWin && !bigScreenWin.closed) renderBigScreen(); }catch(e){}
-      }
+    if(exportBtn) exportBtn.addEventListener('click', exportState);
+    if(importFile) importFile.addEventListener('change', (ev)=>{
+      const f = ev.target.files && ev.target.files[0];
+      if(!f) return;
+      const r = new FileReader();
+      r.onload = ()=>{ importStateFromText(r.result); };
+      r.onerror = ()=>{ alert('Falha ao ler arquivo'); };
+      r.readAsText(f);
+      // limpar input
+      importFile.value = '';
+    });
 
-      function renderPickedFooter(){
-        if(!pickedFooter) return;
-        pickedFooter.innerHTML = '';
-        // label indicador
-        const label = document.createElement('div');
-        label.style.fontSize = '14px';
-        label.style.color = 'var(--muted)';
-        label.style.minWidth = '200px';
-        label.textContent = 'Últimas dezenas sorteadas:';
-        pickedFooter.appendChild(label);
-        // mostrar em ordem: letter + num, muito grande
-        pickedOrder.forEach(item=>{
-          const letter = getLetterForNumber(item.num);
-          const chip = document.createElement('div');
-          chip.className = 'pickedChip';
-          // cor do chip corresponde à cor da letra (se disponível) senão à paleta
-          const idx = Math.min(4, Math.floor((item.num-1)/15));
-          const bgColor = (letterColors[idx]) ? letterColors[idx] : PALETTE[item.colorIndex % PALETTE.length];
-          chip.style.background = bgColor;
-          chip.innerHTML = `<span class="letter">${letter}</span><span class="num">${item.num}</span>`;
-          pickedFooter.appendChild(chip);
-        });
-      }
-
-      // salvar inputs quando mudam e atualizar telão
-      [seriesInput, ticketValueInput, prizeInput].forEach(inp=>{
-        inp.addEventListener('input', ()=>{ saveState(); try{ if(typeof bigScreenWin !== 'undefined' && bigScreenWin && !bigScreenWin.closed) renderBigScreen(); }catch(e){} });
-      });
-
-      // tema
-      if(themeBtn){
-        themeBtn.addEventListener('click', ()=>{
-          const cur = document.documentElement.getAttribute('data-theme');
-          const next = cur === 'dark' ? '' : 'dark';
-          document.documentElement.setAttribute('data-theme', next);
-          saveState();
-          // atualizar ícone
-          themeBtn.textContent = next === 'dark' ? '🌙' : '☀️';
-          try{ if(typeof bigScreenWin !== 'undefined' && bigScreenWin && !bigScreenWin.closed) renderBigScreen(); }catch(e){}
-        });
-      }
-
-      // Config modal handlers
-      const configBtn = document.getElementById('configBtn');
-      const configModal = document.getElementById('configModal');
-      const closeConfigBtn = document.getElementById('closeConfigBtn');
-      const highlightMsInput = document.getElementById('highlightMsInput');
-      const bigFontInput = document.getElementById('bigFontInput');
-      if(configBtn){
-        configBtn.addEventListener('click', ()=>{ bigFontInput.value = bigFont; highlightMsInput.value = highlightMs; bingoNameInput.value = bingoName || document.title; colorInputs.forEach((c,i)=>{ c.value = letterColors[i] || '#ffffff' }); configModal.style.display = 'flex'; });
-      }
-      if(closeConfigBtn){
-        closeConfigBtn.addEventListener('click', ()=>{ 
-          configModal.style.display = 'none'; 
-          highlightMs = Number(highlightMsInput.value) || highlightMs; 
-          bigFont = Number(bigFontInput.value) || bigFont; 
-          // salvar nome e cores
-          bingoName = bingoNameInput.value || bingoName;
-          document.title = bingoName; try{ document.querySelector('header h1').textContent = bingoName; }catch(e){}
-          colorInputs.forEach((c,i)=>{ if(c && c.value) letterColors[i] = c.value });
-          saveState(); try{ if(typeof bigScreenWin !== 'undefined' && bigScreenWin && !bigScreenWin.closed) renderBigScreen(); }catch(e){} 
-        });
-      }
-
-      // Telão (janela separada com painel 5x15 interativo)
-      let bigScreenWin = null;
-      const bigScreenBtn = document.getElementById('bigScreenBtn');
-      function renderBigScreen(){
-        if(!bigScreenWin || bigScreenWin.closed) return;
-        const doc = bigScreenWin.document;
-        // aplicar tema no telão
-  const theme = document.documentElement.getAttribute('data-theme');
-  const bg = theme === 'dark' ? '#071024' : '#ffffff';
-  const fg = theme === 'dark' ? '#e6eef8' : '#071124';
-  doc.title = (bingoName || 'Bingo') + ' — Telão';
-        doc.body.style.margin = '0';
-        doc.body.style.background = bg;
-        doc.body.style.color = fg;
-        doc.body.innerHTML = '';
-        const style = doc.createElement('style');
-        style.textContent = `body{font-family:Arial,Helvetica,sans-serif} .row{display:flex;gap:8px;justify-content:center;padding:6px} .cell{flex:1 1 0;display:flex;align-items:center;justify-content:center;border-radius:8px;padding:18px 8px;font-weight:900;color:var(--fg);cursor:pointer;min-width:60px}`;
-        doc.head.appendChild(style);
-  const header = doc.createElement('div');
-        header.style.display = 'flex';
-        header.style.justifyContent = 'space-between';
-        header.style.alignItems = 'center';
-        header.style.padding = '16px';
-        header.innerHTML = `<div style="font-size:28px;font-weight:900">Sorteadas: ${pickedOrder.length}</div><div style="font-size:20px">Série: ${seriesInput.value || ''} • Cartela: ${ticketValueInput.value || ''} • Prêmio: ${prizeInput.value || ''}</div>`;
-        doc.body.appendChild(header);
-        const container = doc.createElement('div');
-        container.style.display = 'flex';
-        container.style.flexDirection = 'column';
-        container.style.padding = '18px';
-        container.style.gap = '10px';
-
-        // rows: create a left column for letters and a right area with 15-number rows per letter
-        const panel = doc.createElement('div');
-        panel.style.display = 'flex';
-        panel.style.gap = '12px';
-        panel.style.alignItems = 'flex-start';
-
-        // left column: letters stacked vertically
-        const leftCol = doc.createElement('div');
-        leftCol.style.display = 'flex';
-        leftCol.style.flexDirection = 'column';
-        leftCol.style.gap = '10px';
-
-        for(let r=0;r<5;r++){
-          const letterCell = doc.createElement('div');
-          letterCell.className = 'cell';
-          letterCell.style.background = 'transparent';
-          letterCell.style.color = fg;
-          letterCell.style.fontSize = '48px';
-          letterCell.style.fontWeight = '900';
-          letterCell.style.minWidth = '80px';
-          letterCell.style.display = 'flex';
-          letterCell.style.alignItems = 'center';
-          letterCell.style.justifyContent = 'center';
-          const letterText = (lettersValues[r] || ['B','I','N','G','O'][r]).toUpperCase();
-          letterCell.textContent = letterText;
-          // aplicar cor configurada
-          if(letterColors[r]) letterCell.style.color = letterColors[r];
-          leftCol.appendChild(letterCell);
-        }
-
-        // right column: numbers organized in 5 rows, each with 15 numbers
-        const rightCol = doc.createElement('div');
-        rightCol.style.display = 'flex';
-        rightCol.style.flexDirection = 'column';
-        rightCol.style.gap = '10px';
-        rightCol.style.flex = '1';
-
-        for(let r=0;r<5;r++){
-          const row = doc.createElement('div');
-          row.className = 'row';
-          for(let c=0;c<15;c++){
-            const n = r*15 + c + 1;
-            const isPicked = picked.has(n);
-            const colorIdx = pickedOrder.findIndex(x=>x.num===n);
-            const cell = doc.createElement('div');
-            cell.className = 'cell';
-            // quando não sorteado, cor de fundo neutra; quando sorteado, usar cor da letra correspondente
-            const letterIdx = Math.min(4, Math.floor((n-1)/15));
-            const pickBg = isPicked ? (letterColors[letterIdx] || PALETTE[colorIdx % PALETTE.length]) : (theme === 'dark' ? '#223147' : '#f0f3f8');
-            cell.style.background = pickBg;
-            cell.style.color = isPicked ? '#fff' : fg;
-            cell.style.fontSize = bigFont + 'px';
-            cell.textContent = `${n}`;
-            cell.addEventListener('click', ()=>{
-              try{ if(bigScreenWin.opener && bigScreenWin.opener.bingoToggle) bigScreenWin.opener.bingoToggle(n); }catch(e){}
-            });
-            row.appendChild(cell);
-          }
-          rightCol.appendChild(row);
-        }
-
-        panel.appendChild(leftCol);
-        panel.appendChild(rightCol);
-        container.appendChild(panel);
-        doc.body.appendChild(container);
-  // nenhum footer persistente - o sorteado é exibido em tela cheia via showFullFlash
-      }
-
-      if(bigScreenBtn){
-        bigScreenBtn.addEventListener('click', ()=>{
-          if(!bigScreenWin || bigScreenWin.closed){
-            bigScreenWin = window.open('', '_blank', 'toolbar=0,location=0,menubar=0');
-            if(!bigScreenWin) return alert('Permita pop-ups para abrir o telão.');
-            bigScreenWin.document.title = 'Bingo — Telão';
-            // exposição global para outros escopos
-            window.bigScreenWin = bigScreenWin;
-          }
-          renderBigScreen();
-        });
-      }
-
-      // expor função global para o telão chamar
-      window.bingoToggle = function(num){ if(picked.has(num)) removePicked(num); else addPicked(num); updateCount(); };
-
-      // mostra flash em fullscreen no telão com a cor do número e texto enorme
-      function showFullFlash(num){
-        if(!bigScreenWin || bigScreenWin.closed) return;
-        try{
-          const doc = bigScreenWin.document;
-          const colorIdx = pickedOrder.findIndex(x=>x.num===num);
-          // escolher cor da letra correspondente à dezena
-          const letterIdx = Math.min(4, Math.floor((num-1)/15));
-          const bg = (letterColors[letterIdx]) ? letterColors[letterIdx] : ((colorIdx >= 0) ? PALETTE[colorIdx % PALETTE.length] : PALETTE[(pickedOrder.length-1) % PALETTE.length]);
-          const letter = getLetterForNumber(num);
-          // criar overlay
-          const overlayEl = doc.createElement('div');
-          overlayEl.className = 'telao-full';
-          overlayEl.style.background = bg;
-          overlayEl.innerHTML = `<div style="text-align:center;color:#fff"><div style="font-size:${bigFont*2}px;font-weight:900">${letter}</div><div style="font-size:${bigFont*2}px;font-weight:900;margin-top:8px">${num}</div></div>`;
-          doc.body.appendChild(overlayEl);
-          // remover após highlightMs
-          setTimeout(()=>{ try{ overlayEl.remove(); }catch(e){} }, highlightMs);
-        }catch(e){ console.warn('Erro ao mostrar full flash', e); }
-      }
-
-      function getLetterForNumber(n){
-        // tradicionalmente B:1-15 I:16-30 N:31-45 G:46-60 O:61-75
-        const idx = Math.min(4, Math.floor((n-1)/15));
-        return (lettersValues[idx] || ['B','I','N','G','O'][idx]).toUpperCase();
-      }
-
-      resetBtn.addEventListener('click', ()=>{
-        if(confirm('Redefinir sorteio: limpar tudo (marcações, ordem, letras e configurações)?')){
-          picked.clear();
-          pickedOrder = [];
-          // restaurar letras padrão
-          lettersValues = ['B','I','N','G','O'];
-          // limpar configs
-          seriesInput.value = '';
-          ticketValueInput.value = '';
-          prizeInput.value = '';
-          highlightMs = 5000;
-          bigFont = 48;
-          document.documentElement.removeAttribute('data-theme');
-          applyMarked();
-          updateCount();
-          saveState();
-          try{ if(typeof bigScreenWin !== 'undefined' && bigScreenWin && !bigScreenWin.closed) renderBigScreen(); }catch(e){}
-        }
-      });
-
-  // as letras agora são inputs embutidos nas células da primeira coluna; os listeners são adicionados em renderGrid()
-
-      // click no overlay fecha mais cedo e marca
-      overlay.addEventListener('click', ()=>{
-        if(overlayTimer) clearTimeout(overlayTimer);
-        overlay.classList.remove('show');
-        // marcar o número já mostrado
-        const num = Number(overlayNumber.textContent);
-        addPicked(num);
-        updateCount();
-      });
-
-  // iniciar
-  loadState();
-  renderGrid();
-  applyMarked();
-  updateCount();
-  // ajustar ícone do botão tema
-  try{ if(themeBtn){ const t = document.documentElement.getAttribute('data-theme'); themeBtn.textContent = t === 'dark' ? '🌙' : '☀️'; } }catch(e){}
-  // salvar estado sempre que marcar
-  // interceptar applyMarked => já chamamos saveState a cada alteração significativa
-
-  // after applyMarked call points, ensure save
-  const originalApplyMarked = applyMarked;
-  applyMarked = function(){ originalApplyMarked(); saveState(); };
-
-      // acessibilidade: se for aberto via file:// alguns navegadores não permitem getDisplayMedia; doc instrui
-    })();
+    // expose simple helpers for debugging (não necessário)
+    window.__bingo_state = state;
+  })();
   </script>
 </body>
 </html>
