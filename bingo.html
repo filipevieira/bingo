@@ -1,108 +1,463 @@
 <!doctype html>
 <html lang="pt-BR">
-<head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>Bingo Local</title>
-  <style>
-    :root{
-      --bg:#f6f7fb;
-      --card:#ffffff;
-      --accent:#3366ff;
-      --muted:#9aa4c4;
-      --picked:#ffd166;
-      --done:#d1e7dd;
-      --danger:#ff6b6b;
-      --glass: rgba(255,255,255,0.6);
-      --smooth-shadow: 0 8px 30px rgba(16,42,67,0.08);
-      font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
-    }
-    /* modo escuro */
-    [data-theme="dark"]{ --bg:linear-gradient(180deg,#031026,#071428); --card:linear-gradient(180deg,#071428,#061227); --accent:#4dabf7; --muted:#9aa4c4; --picked:#ffb703; --done:#0f5132; --danger:#ff6b6b; --glass: rgba(255,255,255,0.04); color:#e6eef8 }
-    [data-theme="dark"] body{background:var(--bg);}
-    .smooth-transition{transition: all 200ms ease; }
-  html,body{height:100%;margin:0;background:var(--bg);color:#102a43;transition:background .24s ease,color .18s ease}
-  /* ocupar toda a altura e evitar scroll; painel em coluna */
-  .app{height:100vh;display:flex;flex-direction:column;padding:12px}
-  header{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;flex:0 0 auto}
-    h1{font-size:20px;margin:0}
-    .settings{display:flex;gap:8px;align-items:center}
-    .controls{display:flex;gap:8px;align-items:center}
-    .btn{background:var(--card);border:1px solid #e6eef8;padding:8px 12px;border-radius:8px;cursor:pointer;display:inline-flex;gap:8px;align-items:center}
-    .btn.primary{background:var(--accent);color:white;border-color:transparent}
-    .btn.warn{background:var(--danger);color:white}
-  .btn, input, .cell, .letterCell{transition: transform .12s ease, box-shadow .12s ease, background .18s ease, color .12s ease}
-    label.small{font-size:13px;color:var(--muted)}
-    .board{background:var(--card);border-radius:12px;padding:14px;box-shadow:0 6px 18px rgba(16,42,67,0.06)}
-  /* layout principal: letras à esquerda e grade à direita, tudo dentro da viewport */
-  main.board{flex:1;display:flex;gap:10px;overflow:hidden}
-  .letters{display:flex;flex-direction:column;gap:6px;width:84px;flex:0 0 84px;align-items:flex-start}
-  .letters input{width:56px;padding:8px;border-radius:8px;border:1px solid #e6eef8;text-align:center;font-weight:800;font-size:18px}
-  /* a grade agora tem uma primeira coluna fixa para as letras + 15 colunas de números */
-  .grid{flex:1;display:grid;grid-template-columns:80px repeat(15,1fr);grid-auto-rows:1fr;gap:6px;height:100%;align-content:stretch}
-  .letterCell{display:flex;align-items:center;justify-content:center;font-weight:900;font-size:clamp(18px,2.4vw,28px);min-width:80px;border-radius:6px;background:transparent}
-  .cell{background:linear-gradient(180deg,#fff,#f8fbff);display:flex;align-items:center;justify-content:center;border-radius:6px;font-weight:800;font-size:clamp(10px,2.2vw,18px);cursor:pointer;border:1px solid #e8eef9;user-select:none;height:100%}
-    .cell.picked{background:var(--picked);box-shadow:inset 0 -6px 12px rgba(0,0,0,0.04)}
-    .cell.done{background:var(--done);color:#0f5132}
-    .cell:active{transform:scale(.98)}
-    .meta{display:flex;gap:8px;align-items:center;margin-top:12px;justify-content:space-between}
-    .legend{font-size:13px;color:var(--muted)}
-    /* full-screen overlay */
-  .overlay{position:fixed;inset:0;background:rgba(4,10,28,0.85);display:flex;align-items:center;justify-content:center;z-index:60;color:white;flex-direction:column;padding:24px;visibility:hidden;opacity:0;transition:opacity .18s ease,visibility .18s}
-    .overlay.show{visibility:visible;opacity:1}
-    .overlay .big{font-size:140px;font-weight:900;letter-spacing:6px;text-shadow:0 10px 30px rgba(0,0,0,0.4)}
-    .overlay small{margin-top:10px;opacity:.8}
-  /* footer para números sorteados (visível e grande para telão) */
-  .pickedFooter{height:120px;min-height:80px;align-items:center;overflow-x:auto;overflow-y:hidden;padding:12px;background:transparent}
-  .pickedFooter{display:flex;gap:12px;align-items:center}
-  .pickedChip{min-width:140px;padding:14px 18px;border-radius:12px;color:white;font-weight:900;display:flex;gap:10px;align-items:center;justify-content:center;font-size:24px;flex:0 0 auto;box-shadow:var(--smooth-shadow)}
-  .pickedChip.small{min-width:110px;padding:10px;font-size:18px}
-  .pickedChip .letter{opacity:0.95;font-size:26px}
-  .pickedChip .num{font-size:30px}
-    /* responsive */
-    @media (max-width:900px){
-      /* reduzir tamanho das letras e gaps para telas menores */
-      .letters{width:64px}
-      .letters input{width:46px;padding:6px;font-size:16px}
-      .cell{font-size:clamp(9px,3.2vw,16px)}
-      .overlay .big{font-size:64px}
-    }
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Bingo Local</title>
+    <style>
+      :root {
+        --bg: #f6f7fb;
+        --card: #ffffff;
+        --accent: #3366ff;
+        --muted: #9aa4c4;
+        --picked: #ffd166;
+        --done: #d1e7dd;
+        --danger: #ff6b6b;
+        --glass: rgba(255, 255, 255, 0.6);
+        --smooth-shadow: 0 8px 30px rgba(16, 42, 67, 0.08);
+        font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+      }
 
-    /* cores para chips - definidas no JS também */
-    .blink{animation:blink 1s steps(2,start) infinite}
-    @keyframes blink{50%{opacity:0}100%{opacity:1}}
-  .telao-full{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:9999;color:white}
-  /* overlay content box inside telao-full for nicer look */
-  .telao-full > div { width:100%; }
-  </style>
-</head>
-<body>
-  <div class="app">
-    <header>
-      <h1>Bingo local</h1>
-      <div class="controls">
-        <div style="display:flex;flex-direction:column;align-items:flex-end">
-          <div style="display:flex;gap:12px;align-items:center">
-            <div style="display:flex;flex-direction:column;align-items:flex-end;margin-right:6px">
-              <div style="font-weight:800"><strong id="pickedCount">0</strong> sorteados</div>
-              <div style="font-size:12px;color:var(--muted)">Clique em um número para destacar</div>
+      /* modo escuro */
+      [data-theme="dark"] {
+        --bg: linear-gradient(180deg, #031026, #071428);
+        --card: linear-gradient(180deg, #071428, #061227);
+        --accent: #4dabf7;
+        --muted: #9aa4c4;
+        --picked: #ffb703;
+        --done: #0f5132;
+        --danger: #ff6b6b;
+        --glass: rgba(255, 255, 255, 0.04);
+        color: #e6eef8;
+      }
+
+      [data-theme="dark"] body {
+        background: var(--bg);
+      }
+
+      .smooth-transition {
+        transition: all 200ms ease;
+      }
+
+      html,
+      body {
+        height: 100%;
+        margin: 0;
+        background: var(--bg);
+        color: #102a43;
+        transition: background 0.24s ease, color 0.18s ease;
+      }
+
+      /* ocupar toda a altura e evitar scroll; painel em coluna */
+      .app {
+        height: 100vh;
+        display: flex;
+        flex-direction: column;
+        padding: 12px;
+      }
+
+      header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 8px;
+        flex: 0 0 auto;
+      }
+
+      h1 {
+        font-size: 20px;
+        margin: 0;
+      }
+
+      .settings {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+      }
+
+      .controls {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+      }
+
+      .btn {
+        background: var(--card);
+        border: 1px solid #e6eef8;
+        padding: 8px 12px;
+        border-radius: 8px;
+        cursor: pointer;
+        display: inline-flex;
+        gap: 8px;
+        align-items: center;
+      }
+
+      .btn.primary {
+        background: var(--accent);
+        color: white;
+        border-color: transparent;
+      }
+
+      .btn.warn {
+        background: var(--danger);
+        color: white;
+      }
+
+      .btn,
+      input,
+      .cell,
+      .letterCell {
+        transition: transform 0.12s ease, box-shadow 0.12s ease, background 0.18s ease, color 0.12s ease;
+      }
+
+      label.small {
+        font-size: 13px;
+        color: var(--muted);
+      }
+
+      .board {
+        background: var(--card);
+        border-radius: 12px;
+        padding: 14px;
+        box-shadow: 0 6px 18px rgba(16, 42, 67, 0.06);
+      }
+
+      /* layout principal: letras à esquerda e grade à direita, tudo dentro da viewport */
+      main.board {
+        flex: 1;
+        display: flex;
+        gap: 10px;
+        overflow: hidden;
+      }
+
+      .letters {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        width: 84px;
+        flex: 0 0 84px;
+        align-items: flex-start;
+      }
+
+      .letters input {
+        width: 56px;
+        padding: 8px;
+        border-radius: 8px;
+        border: 1px solid #e6eef8;
+        text-align: center;
+        font-weight: 800;
+        font-size: 18px;
+      }
+
+      /* a grade agora tem uma primeira coluna fixa para as letras + 15 colunas de números */
+      .grid {
+        flex: 1;
+        display: grid;
+        grid-template-columns: 80px repeat(15, 1fr);
+        grid-auto-rows: 1fr;
+        gap: 6px;
+        height: 100%;
+        align-content: stretch;
+      }
+
+      .letterCell {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 900;
+        font-size: clamp(18px, 2.4vw, 28px);
+        min-width: 80px;
+        border-radius: 6px;
+        background: transparent;
+      }
+
+      .cell {
+        background: linear-gradient(180deg, #fff, #f8fbff);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 6px;
+        font-weight: 800;
+        font-size: clamp(10px, 2.2vw, 18px);
+        cursor: pointer;
+        border: 1px solid #e8eef9;
+        user-select: none;
+        height: 100%;
+      }
+
+      /* cores dinâmicas: --done e --done-text serão atualizadas via JS */
+      .cell.picked {
+        background: var(--picked);
+        box-shadow: inset 0 -6px 12px rgba(0, 0, 0, 0.04);
+      }
+
+      .cell.done {
+        background: var(--done);
+        color: var(--done-text);
+      }
+
+      .cell:active {
+        transform: scale(0.98);
+      }
+
+      .meta {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        margin-top: 12px;
+        justify-content: space-between;
+      }
+
+      .legend {
+        font-size: 13px;
+        color: var(--muted);
+      }
+
+      /* full-screen overlay */
+      .overlay {
+        position: fixed;
+        inset: 0;
+        background: rgba(4, 10, 28, 0.85);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        z-index: 60;
+        color: white;
+        flex-direction: column;
+        padding: 24px;
+        visibility: hidden;
+        opacity: 0;
+        transition: opacity 0.18s ease, visibility 0.18s;
+      }
+
+      .overlay.show {
+        visibility: visible;
+        opacity: 1;
+      }
+
+      .overlay .big {
+        font-size: 140px;
+        font-weight: 900;
+        letter-spacing: 6px;
+        text-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+      }
+
+      .overlay small {
+        margin-top: 10px;
+        opacity: 0.8;
+      }
+
+      /* footer para números sorteados (visível e grande para telão) */
+      .pickedFooter {
+        height: 120px;
+        min-height: 80px;
+        align-items: center;
+        overflow-x: auto;
+        overflow-y: hidden;
+        padding: 12px;
+        background: transparent;
+        display: flex;
+        gap: 12px;
+        align-items: center;
+      }
+
+      .pickedChip {
+        min-width: 140px;
+        padding: 14px 18px;
+        border-radius: 12px;
+        color: white;
+        font-weight: 900;
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        justify-content: center;
+        font-size: 24px;
+        flex: 0 0 auto;
+        box-shadow: var(--smooth-shadow);
+      }
+
+      .pickedChip.small {
+        min-width: 110px;
+        padding: 10px;
+        font-size: 18px;
+      }
+
+      .pickedChip .letter {
+        opacity: 0.95;
+        font-size: 26px;
+      }
+
+      .pickedChip .num {
+        font-size: 30px;
+      }
+
+      .cell.enlarge-unpicked {
+        font-size: 1.18em;
+        font-weight: 900;
+      }
+
+      /* responsive */
+      @media (max-width: 900px) {
+        .letters {
+          width: 64px;
+        }
+
+        .letters input {
+          width: 46px;
+          padding: 6px;
+          font-size: 16px;
+        }
+
+        .cell {
+          font-size: clamp(9px, 3.2vw, 16px);
+        }
+
+        .overlay .big {
+          font-size: 64px;
+        }
+      }
+
+      /* cores para chips - definidas no JS também */
+      .blink {
+        animation: blink 1s steps(2, start) infinite;
+      }
+
+      @keyframes blink {
+        50% {
+          opacity: 0;
+        }
+        100% {
+          opacity: 1;
+        }
+      }
+
+      .telao-full {
+        position: fixed;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        z-index: 9999;
+        color: white;
+        background: rgba(0, 0, 0, 0.85);
+      }
+
+      .telao-full > div {
+        width: 100%;
+      }
+
+      /* Estilo atualizado para garantir que o menu de configurações funcione como modal */
+      #configModal {
+        position: fixed;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: rgba(0, 0, 0, 0.5);
+        z-index: 120;
+      }
+
+      #configModal > div {
+        background: var(--card);
+        padding: 24px;
+        border-radius: 12px;
+        box-shadow: var(--smooth-shadow);
+        max-width: 400px;
+        width: 100%;
+      }
+
+      #configModal h3 {
+        font-size: 18px;
+        margin-bottom: 16px;
+        color: var(--accent);
+      }
+
+      #configModal label {
+        font-size: 14px;
+        color: var(--muted);
+      }
+
+      #configModal input,
+      #configModal select {
+        width: 100%;
+        padding: 8px;
+        border-radius: 8px;
+        border: 1px solid #e6eef8;
+        margin-bottom: 12px;
+      }
+
+      /* Ajustar tamanho do seletor de cor */
+      #configModal input[type="color"] {
+        width: 60px;
+        height: 40px;
+        padding: 0;
+        border-radius: 8px;
+      }
+
+      #configModal .section {
+        margin-bottom: 16px;
+      }
+
+      #configModal .section-title {
+        font-weight: bold;
+        margin-bottom: 8px;
+        color: var(--accent);
+      }
+
+      #configModal .actions {
+        display: flex;
+        justify-content: flex-end;
+        gap: 8px;
+      }
+
+      #configModal .btn {
+        padding: 8px 16px;
+        border-radius: 8px;
+        cursor: pointer;
+      }
+
+      #configModal .btn.primary {
+        background: var(--accent);
+        color: white;
+        border: none;
+      }
+
+      #configModal .btn {
+        background: var(--muted);
+        color: white;
+        border: none;
+      }
+    </style>
+  </head>
+
+  <body>
+    <div class="app">
+      <header>
+        <h1>Bingo local</h1>
+        <div class="controls">
+          <div style="display:flex;flex-direction:column;align-items:flex-end">
+            <div style="display:flex;gap:12px;align-items:center">
+              <div style="display:flex;flex-direction:column;align-items:flex-end;margin-right:6px">
+                <div style="font-weight:800"><strong id="pickedCount">0</strong> sorteados</div>
+                <div style="font-size:12px;color:var(--muted)">Clique em um número para destacar</div>
+              </div>
+
+              <button class="btn" id="configBtn" title="Configurações">Config</button>
+              <!-- telão removido conforme solicitado -->
+              <button class="btn" id="themeBtn" title="Alternar tema">☀️</button>
+              <button class="btn warn" id="resetBtn" title="Redefinir sorteio">Redefinir</button>
             </div>
-            <button class="btn" id="configBtn" title="Configurações">Config</button>
-            <!-- telão removido conforme solicitado -->
-            <button class="btn" id="themeBtn" title="Alternar tema">☀️</button>
-            <button class="btn warn" id="resetBtn" title="Redefinir sorteio">Redefinir</button>
           </div>
         </div>
-      </div>
-    </header>
+      </header>
 
-    <main class="board">
-      <section style="flex:1;min-width:0;display:flex;flex-direction:column">
-        <div class="grid" id="grid" role="grid" aria-label="Números de bingo">
-          <!-- cells geradas por JS; a primeira coluna será as letras editáveis -->
-        </div>
-      </section>
-    </main>
+      <main class="board">
+        <section style="flex:1;min-width:0;display:flex;flex-direction:column">
+          <div class="grid" id="grid" role="grid" aria-label="Números de bingo">
+            <!-- cells geradas por JS; a primeira coluna será as letras editáveis -->
+          </div>
+        </section>
+      </main>
 
       <div style="display:flex;gap:12px;align-items:center;margin-top:10px">
         <label class="small">Série</label>
@@ -116,407 +471,227 @@
       <div class="pickedFooter" id="pickedFooter" aria-live="polite">
         <!-- chips geradas pelo JS -->
       </div>
-
     </div>
 
-      <!-- Modal de configuração simples -->
-      <div id="configModal" style="position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,0.5);z-index:120">
-        <div style="background:var(--card);padding:20px;border-radius:10px;min-width:360px">
-          <h3>Configurações</h3>
-          <div style="display:flex;flex-direction:column;gap:8px">
-            <label class="small">Nome do bingo</label>
-            <input id="bingoNameInput" type="text" value="Bingo local" style="width:100%;padding:6px" />
-            <label class="small">Tamanho do texto do telão (px)</label>
-            <input id="bigFontInput" type="number" value="48" style="width:100px;padding:6px" />
-            <label class="small">Tamanho dos números nos chips (px)</label>
-            <input id="chipFontInput" type="number" value="30" style="width:100px;padding:6px" />
-            <label class="small">Tamanho dos chips no painel (px)</label>
-            <input id="chipSizeInput" type="number" value="140" style="width:100px;padding:6px" />
-            <label class="small">Tempo de destaque (ms)</label>
-            <input id="highlightMsInput" type="number" value="5000" style="width:100px;padding:6px" />
-            <label class="small">Cores das letras (B I N G O)</label>
-            <div style="display:flex;gap:8px;align-items:center">
-              <input id="color0" type="color" title="Cor B" style="width:48px;height:36px;padding:0;border-radius:6px" />
-              <input id="color1" type="color" title="Cor I" style="width:48px;height:36px;padding:0;border-radius:6px" />
-              <input id="color2" type="color" title="Cor N" style="width:48px;height:36px;padding:0;border-radius:6px" />
-              <input id="color3" type="color" title="Cor G" style="width:48px;height:36px;padding:0;border-radius:6px" />
-              <input id="color4" type="color" title="Cor O" style="width:48px;height:36px;padding:0;border-radius:6px" />
-            </div>
-            <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px">
-              <button class="btn" id="closeConfigBtn">Fechar</button>
-            </div>
+    <!-- Modal de configuração simples -->
+    <div id="configModal">
+      <div>
+        <h3>Configurações</h3>
+
+        <div class="section">
+          <div class="section-title">Informações Gerais</div>
+          <label>Nome do bingo</label>
+          <input id="bingoNameInput" type="text" value="Bingo local" />
+        </div>
+
+        <div class="section">
+          <div class="section-title">Tamanhos</div>
+          <label>Tamanho do texto do telão (px)</label>
+          <input id="bigFontInput" type="number" value="150" />
+
+          <label>Tamanho dos números nos chips (px)</label>
+          <input id="chipFontInput" type="number" value="30" />
+
+          <label>Tamanho dos chips no painel (px)</label>
+          <input id="chipSizeInput" type="number" value="70" />
+
+          <label>Tempo de destaque (ms)</label>
+          <input id="highlightMsInput" type="number" value="3000" />
+        </div>
+
+        <div class="section">
+          <div class="section-title">Cores</div>
+          <label>Cores das letras (B I N G O)</label>
+          <div style="display: flex; gap: 8px;">
+            <input id="color0" type="color" title="Cor B" />
+            <input id="color1" type="color" title="Cor I" />
+            <input id="color2" type="color" title="Cor N" />
+            <input id="color3" type="color" title="Cor G" />
+            <input id="color4" type="color" title="Cor O" />
+          </div>
+
+          <label>Letras (coluna)</label>
+          <div style="display: flex; gap: 8px;">
+            <input id="letter0" type="text" maxlength="2" value="B" />
+            <input id="letter1" type="text" maxlength="2" value="I" />
+            <input id="letter2" type="text" maxlength="2" value="N" />
+            <input id="letter3" type="text" maxlength="2" value="G" />
+            <input id="letter4" type="text" maxlength="2" value="O" />
           </div>
         </div>
+
+        <div class="actions">
+          <button class="btn" id="cancelConfigBtn">Cancelar</button>
+          <button class="btn primary" id="saveConfigBtn">Salvar</button>
+        </div>
       </div>
+    </div>
 
+    <script>
+      (function () {
+        const gridEl = document.getElementById('grid');
+        const pickedFooter = document.getElementById('pickedFooter');
+        const pickedCountEl = document.getElementById('pickedCount');
+        const resetBtn = document.getElementById('resetBtn');
+        const configBtn = document.getElementById('configBtn');
+        const configModal = document.getElementById('configModal');
+        const saveConfigBtn = document.getElementById('saveConfigBtn');
+        const cancelConfigBtn = document.getElementById('cancelConfigBtn');
+        const telaoFull = document.querySelector('.telao-full');
 
-  
+        let lettersValues = ['B', 'I', 'N', 'G', 'O'];
+        let pickedOrder = [];
+        let increaseUnpicked = true;
+        let showPickedMode = 'last';
+        let picked = new Set();
+        let highlightMs = 3000;
+        let bigFont = 150;
+        let chipFont = 30;
+        let chipSize = 70;
+        let letterColors = ['#ff6b6b', '#ff8c42', '#ffd166', '#6be4b8', '#4dabf7'];
+        let bingoName = document.title || 'Bingo local';
+        let pickedColor = '#ffd166';
+        let gridNumSize = 50;
 
-  <script>
-    // Contrato simples:
-    // - inputs: clique em célula com número 1-75
-    // - saída: overlay em tela cheia por 5s mostrando número e letra; marca como 'done' depois
-    // - erro: nada complexo; funciona offline
-
-    (function(){
-  const gridEl = document.getElementById('grid');
-  const pickedFooter = document.getElementById('pickedFooter');
-  const pickedCountEl = document.getElementById('pickedCount');
-  const resetBtn = document.getElementById('resetBtn');
-  const editLettersBtn = document.getElementById('editLettersBtn');
-  // lettersInputs removidos do DOM; usaremos lettersValues e criaremos inputs dentro da grade
-  let lettersValues = ['B','I','N','G','O'];
-  const bingoNameInput = document.getElementById('bingoNameInput');
-  const colorInputs = [document.getElementById('color0'),document.getElementById('color1'),document.getElementById('color2'),document.getElementById('color3'),document.getElementById('color4')];
-    const seriesInput = document.getElementById('seriesInput');
-    const ticketValueInput = document.getElementById('ticketValueInput');
-    const prizeInput = document.getElementById('prizeInput');
-    const themeBtn = document.getElementById('themeBtn');
-
-  // manter ordem e cores: array de objetos {num, colorIndex}
-  let pickedOrder = [];
-
-  // paleta simples (é usada também em inline style dos chips)
-  const PALETTE = ['#ff6b6b','#ff8c42','#ffd166','#6be4b8','#4dabf7','#6f42c1','#f45b9b','#3ddc97','#ff9f1c','#00b4d8'];
-
-  let picked = new Set();
-  let highlightMs = 5000;
-  let bigFont = 48;
-  let chipFont = 30;
-  let chipSize = 140;
-  let letterColors = ['#ff6b6b','#ff8c42','#ffd166','#6be4b8','#4dabf7'];
-  let bingoName = document.title || 'Bingo local';
-
-      function makeCell(num){
-        const el = document.createElement('div');
-        el.className = 'cell';
-        el.textContent = num;
-        el.setAttribute('data-num', num);
-        el.tabIndex = 0;
-        el.addEventListener('click', onCellClick);
-        el.addEventListener('keydown', (e)=>{ if(e.key==='Enter' || e.key===' ') onCellClick(e); });
-        return el;
-      }
-
-      function renderGrid(){
-        gridEl.innerHTML = '';
-        // construir 5 linhas, cada linha começa com a letra (coluna fixa) seguida por 15 números
-        for(let r=0;r<5;r++){
-          // letter cell
-          const letterCell = document.createElement('div');
-          letterCell.className = 'letterCell';
-          const letterText = (lettersValues[r] || ['B','I','N','G','O'][r]).toUpperCase();
-          letterCell.textContent = letterText;
-          // aplicar cor configurada
-          if(letterColors[r]) letterCell.style.color = letterColors[r];
-          gridEl.appendChild(letterCell);
-          // 15 números para a linha
-          for(let c=0;c<15;c++){
-            const n = r*15 + c + 1;
-            const cell = makeCell(n);
-            gridEl.appendChild(cell);
+        // Função para sortear uma dezena
+        function sortearDezena() {
+          const allNumbers = Array.from({ length: 75 }, (_, i) => i + 1);
+          const unpickedNumbers = allNumbers.filter((num) => !picked.has(num));
+          if (unpickedNumbers.length === 0) {
+            alert('Todas as dezenas já foram sorteadas!');
+            return;
           }
-        }
-        applyMarked();
-      }
 
-      // --- persistência local ---
-      const STORAGE_KEY = 'bingo_state_v1';
-
-      function saveState(){
-        try{
-          const state = {
-            picked: Array.from(picked),
-            pickedOrder: pickedOrder,
-            letters: lettersValues.slice(0,5),
-            series: seriesInput.value || '',
-            ticketValue: ticketValueInput.value || '',
-            prize: prizeInput.value || '',
-          theme: document.documentElement.getAttribute('data-theme') || '',
-          highlightMs: highlightMs,
-          bigFont: bigFont
-          ,letterColors: letterColors,
-          chipFont: chipFont,
-          chipSize: chipSize,
-          bingoName: bingoName
-          };
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-        }catch(e){ console.warn('Falha ao salvar estado', e); }
-      }
-
-      function loadState(){
-        try{
-          const raw = localStorage.getItem(STORAGE_KEY);
-          if(!raw) return;
-          const state = JSON.parse(raw);
-          if(state && Array.isArray(state.picked)){
-            picked = new Set(state.picked.filter(n=>Number.isFinite(n) || typeof n === 'number'));
-          }
-          if(state && Array.isArray(state.pickedOrder)){
-            pickedOrder = state.pickedOrder.slice();
-          }
-          if(state && Array.isArray(state.letters)){
-            state.letters.slice(0,5).forEach((v,i)=>{ if(v!=null) lettersValues[i] = v || lettersValues[i]; });
-          }
-          if(state && state.series) seriesInput.value = state.series;
-          if(state && state.ticketValue) ticketValueInput.value = state.ticketValue;
-          if(state && state.prize) prizeInput.value = state.prize;
-          if(state && state.theme) document.documentElement.setAttribute('data-theme', state.theme);
-          if(state && state.highlightMs) highlightMs = state.highlightMs;
-          if(state && state.bigFont) bigFont = state.bigFont;
-          if(state && state.chipFont) chipFont = state.chipFont;
-          if(state && state.chipSize) chipSize = state.chipSize;
-          if(state && Array.isArray(state.letterColors) && state.letterColors.length>=5) letterColors = state.letterColors.slice(0,5);
-          if(state && state.bingoName) { bingoName = state.bingoName; document.title = bingoName; try{ document.querySelector('header h1').textContent = bingoName; }catch(e){} }
-        }catch(e){ console.warn('Falha ao carregar estado', e); }
-      }
-
-      function onCellClick(e){
-        const el = e.currentTarget;
-        const num = Number(el.getAttribute('data-num'));
-        if(picked.has(num)){
-          // desmarcar imediatamente
-          removePicked(num);
-          updateCount();
-          return;
+          const randomIndex = Math.floor(Math.random() * unpickedNumbers.length);
+          const sorteada = unpickedNumbers[randomIndex];
+          picked.add(sorteada);
+          pickedOrder.push(sorteada);
+          updatePickedFooter();
+          showTelaoFull(sorteada);
+          renderGrid();
         }
 
-        // marcar como sorteado imediatamente e mostrar flash colorido
-        addPicked(num);
-        updateCount();
-      }
-
-
-      function applyMarked(){
-        for(let i=1;i<=75;i++){
-          const cell = gridEl.querySelector(`[data-num='${i}']`);
-          if(!cell) continue;
-          cell.classList.toggle('done', picked.has(i));
-          cell.classList.remove('picked');
-        }
-        renderPickedFooter();
-      }
-
-      function updateCount(){
-        pickedCountEl.textContent = picked.size;
-      }
-
-      function addPicked(num){
-        if(picked.has(num)) return;
-        picked.add(num);
-        const colorIndex = pickedOrder.length % PALETTE.length;
-        pickedOrder.push({num: num, colorIndex: colorIndex});
-    applyMarked();
-    saveState();
-    // atualizar telão se overlay local ou popup estiver aberto
-    try{ refreshTelao(); }catch(e){}
-        // flash no telão quando sortear
-        // no telão: apenas mostrar flash no painel principal
-        
-        // também mostrar flash no painel principal
-        showMainScreenFlash(num);
-      }
-
-      function removePicked(num){
-        if(!picked.has(num)) return;
-        picked.delete(num);
-        pickedOrder = pickedOrder.filter(i=>i.num !== num);
-        applyMarked();
-        saveState();
-        try{ refreshTelao(); }catch(e){}
-      }
-
-      function renderPickedFooter(){
-        if(!pickedFooter) return;
-        pickedFooter.innerHTML = '';
-        // label indicador
-        const label = document.createElement('div');
-        label.style.fontSize = '14px';
-        label.style.color = 'var(--muted)';
-        label.style.minWidth = '200px';
-        label.textContent = 'Últimas dezenas sorteadas:';
-        pickedFooter.appendChild(label);
-        // mostrar em ordem: mais recente -> mais antigo
-        const list = pickedOrder.slice().reverse();
-        // criar chips lado a lado com tamanho configurável
-        list.forEach(item=>{
-          const letter = getLetterForNumber(item.num);
-          const chip = document.createElement('div');
-          chip.className = 'pickedChip';
-          // cor do chip corresponde à cor da letra (se disponível) senão à paleta
-          const idx = Math.min(4, Math.floor((item.num-1)/15));
-          const bgColor = (letterColors[idx]) ? letterColors[idx] : PALETTE[item.colorIndex % PALETTE.length];
-          chip.style.background = bgColor;
-          const numSize = (chipFont && Number(chipFont)) ? Number(chipFont) : 30;
-          const size = (chipSize && Number(chipSize)) ? Number(chipSize) : 140;
-          chip.style.minWidth = size + 'px';
-          chip.style.minHeight = size + 'px';
-          chip.style.padding = Math.max(8, Math.floor(size * 0.12)) + 'px';
-          chip.innerHTML = `<span class="letter">${letter}</span><span class="num" style="font-size:${numSize}px">${item.num}</span>`;
-          pickedFooter.appendChild(chip);
-        });
-      }
-
-      // utilitário: placeholder (telão removido) — mantemos função para compatibilidade
-      function refreshTelao(){ /* telão removido — nada a fazer */ }
-
-      // salvar inputs quando mudam e atualizar telão
-      [seriesInput, ticketValueInput, prizeInput].forEach(inp=>{
-        inp.addEventListener('input', ()=>{ saveState(); try{ refreshTelao(); }catch(e){} });
-      });
-
-      // tema
-      if(themeBtn){
-        themeBtn.addEventListener('click', ()=>{
-          const cur = document.documentElement.getAttribute('data-theme');
-          const next = cur === 'dark' ? '' : 'dark';
-          document.documentElement.setAttribute('data-theme', next);
-          saveState();
-          // atualizar ícone
-          themeBtn.textContent = next === 'dark' ? '🌙' : '☀️';
-          try{ refreshTelao(); }catch(e){}
-        });
-      }
-
-      // Config modal handlers
-      const configBtn = document.getElementById('configBtn');
-      const configModal = document.getElementById('configModal');
-      const closeConfigBtn = document.getElementById('closeConfigBtn');
-      const highlightMsInput = document.getElementById('highlightMsInput');
-      const bigFontInput = document.getElementById('bigFontInput');
-  const chipFontInput = document.getElementById('chipFontInput');
-  const chipSizeInput = document.getElementById('chipSizeInput');
-      if(configBtn){
-        configBtn.addEventListener('click', ()=>{ bigFontInput.value = bigFont; highlightMsInput.value = highlightMs; bingoNameInput.value = bingoName || document.title; colorInputs.forEach((c,i)=>{ c.value = letterColors[i] || '#ffffff' }); configModal.style.display = 'flex'; });
-      }
-      if(closeConfigBtn){
-        closeConfigBtn.addEventListener('click', ()=>{ 
-          configModal.style.display = 'none'; 
-          highlightMs = Number(highlightMsInput.value) || highlightMs; 
-          bigFont = Number(bigFontInput.value) || bigFont; 
-          chipFont = Number(chipFontInput.value) || chipFont;
-          // salvar nome e cores
-          bingoName = bingoNameInput.value || bingoName;
-          document.title = bingoName; try{ document.querySelector('header h1').textContent = bingoName; }catch(e){}
-          colorInputs.forEach((c,i)=>{ if(c && c.value) letterColors[i] = c.value });
-          saveState(); try{ refreshTelao(); renderPickedFooter(); }catch(e){} 
-        });
-      }
-
-      // atualizar chipFont ao digitar no input (live)
-      if(chipFontInput){
-        chipFontInput.addEventListener('input', ()=>{ chipFont = Number(chipFontInput.value) || chipFont; renderPickedFooter(); saveState(); });
-      }
-      if(chipSizeInput){
-        chipSizeInput.addEventListener('input', ()=>{ chipSize = Number(chipSizeInput.value) || chipSize; renderPickedFooter(); saveState(); });
-      }
-
-  // telão removido: todo o código relacionado a popup/overlay foi excluído
-
-      // botão do telão foi removido
-
-  // telão removido — não expomos mais bingoToggle global
-
-      // mostra flash em tela cheia no painel principal
-      function showMainScreenFlash(num){
-        try{
-          const colorIdx = pickedOrder.findIndex(x=>x.num===num);
-          const letterIdx = Math.min(4, Math.floor((num-1)/15));
-          const bg = (letterColors[letterIdx]) ? letterColors[letterIdx] : ((colorIdx >= 0) ? PALETTE[colorIdx % PALETTE.length] : PALETTE[(pickedOrder.length-1) % PALETTE.length]);
-          const letter = getLetterForNumber(num);
-          
-          // criar overlay de tela cheia no painel principal
-          const overlayEl = document.createElement('div');
-          overlayEl.style.cssText = `
-            position: fixed;
-            top: 0;
-            left: 0;
-            width: 100vw;
-            height: 100vh;
-            background: ${bg};
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            z-index: 9999;
-            color: white;
-            cursor: pointer;
-          `;
-          
-          overlayEl.innerHTML = `
-            <div style="display: flex; align-items: center; gap: 20px; color: white;">
-              <div style="font-size: ${Math.max(200, bigFont * 4)}px; font-weight: 900; text-shadow: 0 4px 8px rgba(0,0,0,0.3);">
-                ${letter}
-              </div>
-              <div style="font-size: ${Math.max(200, bigFont * 4)}px; font-weight: 900; text-shadow: 0 4px 8px rgba(0,0,0,0.3);">
-                ${num}
-              </div>
-            </div>
-          `;
-          
-          // Adicionar evento de clique para fechar
-          overlayEl.addEventListener('click', () => {
-            try { overlayEl.remove(); } catch(e) {}
+        // Atualizar últimas dezenas sorteadas
+        function updatePickedFooter() {
+          pickedFooter.innerHTML = '';
+          const sortedPicked = Array.from(picked).sort((a, b) => a - b);
+          const lastPicked = showPickedMode === 'last' ? sortedPicked.slice(-1) : sortedPicked;
+          lastPicked.forEach((num) => {
+            const chip = document.createElement('div');
+            chip.className = 'pickedChip';
+            chip.style.backgroundColor = pickedColor;
+            chip.innerHTML = `<span class="letter">${lettersValues[Math.floor((num - 1) / 15)]}</span><span class="num">${num}</span>`;
+            pickedFooter.appendChild(chip);
           });
-          
-          document.body.appendChild(overlayEl);
-          
-          // remover após highlightMs automaticamente
-          setTimeout(()=>{ 
-            try { overlayEl.remove(); } catch(e) {}
+          pickedCountEl.textContent = picked.size;
+        }
+
+        // Exibir tela cheia ao selecionar uma dezena
+        function showTelaoFull(num) {
+          telaoFull.style.display = 'flex';
+          telaoFull.innerHTML = `<div><span style="font-size: ${bigFont}px; font-weight: bold;">${num}</span></div>`;
+          setTimeout(() => {
+            telaoFull.style.display = 'none';
           }, highlightMs);
-        }catch(e){ console.warn('Erro ao mostrar flash no painel principal', e); }
-      }
+        }
 
-      // função showFullFlash removida (telão excluído)
-
-      function getLetterForNumber(n){
-        // tradicionalmente B:1-15 I:16-30 N:31-45 G:46-60 O:61-75
-        const idx = Math.min(4, Math.floor((n-1)/15));
-        return (lettersValues[idx] || ['B','I','N','G','O'][idx]).toUpperCase();
-      }
-
-      resetBtn.addEventListener('click', ()=>{
-        if(confirm('Redefinir sorteio: limpar tudo (marcações, ordem, letras e configurações)?')){
+        // Redefinir configurações
+        resetBtn.addEventListener('click', () => {
+          bigFont = 150;
+          chipFont = 30;
+          chipSize = 70;
+          highlightMs = 3000;
+          increaseUnpicked = true;
+          showPickedMode = 'last';
+          gridNumSize = 50;
+          lettersValues = ['B', 'I', 'N', 'G', 'O'];
+          letterColors = ['#ff6b6b', '#ff8c42', '#ffd166', '#6be4b8', '#4dabf7'];
           picked.clear();
           pickedOrder = [];
-          // restaurar letras padrão
-          lettersValues = ['B','I','N','G','O'];
-          // limpar configs
-          seriesInput.value = '';
-          ticketValueInput.value = '';
-          prizeInput.value = '';
-          highlightMs = 5000;
-          bigFont = 48;
-          document.documentElement.removeAttribute('data-theme');
-          applyMarked();
-          updateCount();
-          saveState();
-          try{ refreshTelao(); }catch(e){}
+          pickedColor = '#ffd166';
+          renderGrid();
+          updatePickedFooter();
+        });
+
+        // Salvar configurações sem resetar cores
+        saveConfigBtn.addEventListener('click', () => {
+          bingoName = bingoNameInput.value;
+          letterColors = colorInputs.map((input) => input.value);
+          lettersValues = [
+            document.getElementById('letter0').value,
+            document.getElementById('letter1').value,
+            document.getElementById('letter2').value,
+            document.getElementById('letter3').value,
+            document.getElementById('letter4').value,
+          ];
+          bigFont = parseInt(document.getElementById('bigFontInput').value, 10);
+          chipFont = parseInt(document.getElementById('chipFontInput').value, 10);
+          chipSize = parseInt(document.getElementById('chipSizeInput').value, 10);
+          highlightMs = parseInt(document.getElementById('highlightMsInput').value, 10);
+          pickedColor = document.getElementById('pickedColorInput').value;
+          gridNumSize = parseInt(document.getElementById('gridNumSizeInput').value, 10);
+          showPickedMode = document.getElementById('showPickedSelect').value;
+
+          configModal.style.display = 'none';
+          renderGrid();
+          updatePickedFooter();
+        });
+
+        cancelConfigBtn.addEventListener('click', () => {
+          configModal.style.display = 'none';
+        });
+
+        configBtn.addEventListener('click', () => {
+          configModal.style.display = 'flex';
+        });
+
+        function renderGrid() {
+          gridEl.innerHTML = '';
+          for (let r = 0; r < 5; r++) {
+            const letterCell = document.createElement('div');
+            letterCell.className = 'letterCell';
+            const letterText = (lettersValues[r] || ['B', 'I', 'N', 'G', 'O'][r]).toUpperCase();
+            letterCell.textContent = letterText;
+            if (letterColors[r]) letterCell.style.color = letterColors[r];
+            gridEl.appendChild(letterCell);
+
+            for (let c = 0; c < 15; c++) {
+              const n = r * 15 + c + 1;
+              const cell = makeCell(n);
+              if (increaseUnpicked && !picked.has(n)) cell.classList.add('enlarge-unpicked');
+              gridEl.appendChild(cell);
+            }
+          }
         }
-      });
 
-  // as letras agora são inputs embutidos nas células da primeira coluna; os listeners são adicionados em renderGrid()
+        function makeCell(num) {
+          const el = document.createElement('div');
+          el.className = 'cell';
+          el.textContent = num;
+          el.setAttribute('data-num', num);
+          el.tabIndex = 0;
+          el.addEventListener('click', onCellClick);
+          el.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' || e.key === ' ') onCellClick(e);
+          });
+          return el;
+        }
 
+        function onCellClick(e) {
+          const num = parseInt(e.target.getAttribute('data-num'), 10);
+          if (picked.has(num)) {
+            picked.delete(num);
+            e.target.classList.remove('picked');
+          } else {
+            picked.add(num);
+            e.target.classList.add('picked');
+            showTelaoFull(num);
+            updatePickedFooter();
+          }
+        }
 
-  // iniciar
-  loadState();
-  renderGrid();
-  applyMarked();
-  updateCount();
-  // aplicar valor do chipFont no input de config (se presente)
-  try{ if(chipFontInput) chipFontInput.value = chipFont; }catch(e){}
-  try{ if(chipSizeInput) chipSizeInput.value = chipSize; }catch(e){}
-  // ajustar ícone do botão tema
-  try{ if(themeBtn){ const t = document.documentElement.getAttribute('data-theme'); themeBtn.textContent = t === 'dark' ? '🌙' : '☀️'; } }catch(e){}
-  // salvar estado sempre que marcar
-  // interceptar applyMarked => já chamamos saveState a cada alteração significativa
-
-  // after applyMarked call points, ensure save
-  const originalApplyMarked = applyMarked;
-  applyMarked = function(){ originalApplyMarked(); saveState(); };
-
-      // acessibilidade: se for aberto via file:// alguns navegadores não permitem getDisplayMedia; doc instrui
-    })();
-  </script>
-</body>
+        renderGrid();
+      })();
+    </script>
+  </body>
 </html>
