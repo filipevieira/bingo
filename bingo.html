@@ -13,11 +13,15 @@
       --picked:#ffd166;
       --done:#d1e7dd;
       --danger:#ff6b6b;
+      --glass: rgba(255,255,255,0.6);
+      --smooth-shadow: 0 8px 30px rgba(16,42,67,0.08);
       font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
     }
     /* modo escuro */
-    [data-theme="dark"]{ --bg:#071024; --card:#071428; --accent:#4dabf7; --muted:#9aa4c4; --picked:#ffb703; --done:#0f5132; --danger:#ff6b6b; color:#e6eef8 }
-  html,body{height:100%;margin:0;background:var(--bg);color:#102a43}
+    [data-theme="dark"]{ --bg:linear-gradient(180deg,#031026,#071428); --card:linear-gradient(180deg,#071428,#061227); --accent:#4dabf7; --muted:#9aa4c4; --picked:#ffb703; --done:#0f5132; --danger:#ff6b6b; --glass: rgba(255,255,255,0.04); color:#e6eef8 }
+    [data-theme="dark"] body{background:var(--bg);}
+    .smooth-transition{transition: all 200ms ease; }
+  html,body{height:100%;margin:0;background:var(--bg);color:#102a43;transition:background .24s ease,color .18s ease}
   /* ocupar toda a altura e evitar scroll; painel em coluna */
   .app{height:100vh;display:flex;flex-direction:column;padding:12px}
   header{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;flex:0 0 auto}
@@ -27,6 +31,7 @@
     .btn{background:var(--card);border:1px solid #e6eef8;padding:8px 12px;border-radius:8px;cursor:pointer;display:inline-flex;gap:8px;align-items:center}
     .btn.primary{background:var(--accent);color:white;border-color:transparent}
     .btn.warn{background:var(--danger);color:white}
+  .btn, input, .cell, .letterCell{transition: transform .12s ease, box-shadow .12s ease, background .18s ease, color .12s ease}
     label.small{font-size:13px;color:var(--muted)}
     .board{background:var(--card);border-radius:12px;padding:14px;box-shadow:0 6px 18px rgba(16,42,67,0.06)}
   /* layout principal: letras à esquerda e grade à direita, tudo dentro da viewport */
@@ -43,13 +48,15 @@
     .meta{display:flex;gap:8px;align-items:center;margin-top:12px;justify-content:space-between}
     .legend{font-size:13px;color:var(--muted)}
     /* full-screen overlay */
-    .overlay{position:fixed;inset:0;background:rgba(4,10,28,0.85);display:flex;align-items:center;justify-content:center;z-index:60;color:white;flex-direction:column;padding:24px;visibility:hidden;opacity:0;transition:opacity .18s ease,visibility .18s}
+  .overlay{position:fixed;inset:0;background:rgba(4,10,28,0.85);display:flex;align-items:center;justify-content:center;z-index:60;color:white;flex-direction:column;padding:24px;visibility:hidden;opacity:0;transition:opacity .18s ease,visibility .18s}
     .overlay.show{visibility:visible;opacity:1}
     .overlay .big{font-size:140px;font-weight:900;letter-spacing:6px;text-shadow:0 10px 30px rgba(0,0,0,0.4)}
     .overlay small{margin-top:10px;opacity:.8}
   /* footer para números sorteados (visível e grande para telão) */
-  .pickedFooter{flex:0 0 auto;margin-top:8px;display:flex;gap:10px;align-items:center;overflow:auto;padding:12px;background:transparent}
-  .pickedChip{min-width:140px;padding:18px 18px;border-radius:12px;color:white;font-weight:900;display:flex;gap:10px;align-items:center;justify-content:center;font-size:28px;flex:0 0 auto;box-shadow:0 6px 18px rgba(16,42,67,0.08)}
+  .pickedFooter{height:120px;min-height:80px;align-items:center;overflow-x:auto;overflow-y:hidden;padding:12px;background:transparent}
+  .pickedFooter{display:flex;gap:12px;align-items:center}
+  .pickedChip{min-width:140px;padding:14px 18px;border-radius:12px;color:white;font-weight:900;display:flex;gap:10px;align-items:center;justify-content:center;font-size:24px;flex:0 0 auto;box-shadow:var(--smooth-shadow)}
+  .pickedChip.small{min-width:110px;padding:10px;font-size:18px}
   .pickedChip .letter{opacity:0.95;font-size:26px}
   .pickedChip .num{font-size:30px}
     /* responsive */
@@ -64,7 +71,9 @@
     /* cores para chips - definidas no JS também */
     .blink{animation:blink 1s steps(2,start) infinite}
     @keyframes blink{50%{opacity:0}100%{opacity:1}}
-    .telao-full{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:9999;color:white}
+  .telao-full{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:9999;color:white}
+  /* overlay content box inside telao-full for nicer look */
+  .telao-full > div { width:100%; }
   </style>
 </head>
 <body>
@@ -79,7 +88,7 @@
               <div style="font-size:12px;color:var(--muted)">Clique em um número para destacar</div>
             </div>
             <button class="btn" id="configBtn" title="Configurações">Config</button>
-            <button class="btn" id="bigScreenBtn" title="Abrir telão">Telão</button>
+            <!-- telão removido conforme solicitado -->
             <button class="btn" id="themeBtn" title="Alternar tema">☀️</button>
             <button class="btn warn" id="resetBtn" title="Redefinir sorteio">Redefinir</button>
           </div>
@@ -119,6 +128,10 @@
             <input id="bingoNameInput" type="text" value="Bingo local" style="width:100%;padding:6px" />
             <label class="small">Tamanho do texto do telão (px)</label>
             <input id="bigFontInput" type="number" value="48" style="width:100px;padding:6px" />
+            <label class="small">Tamanho dos números nos chips (px)</label>
+            <input id="chipFontInput" type="number" value="30" style="width:100px;padding:6px" />
+            <label class="small">Tamanho dos chips no painel (px)</label>
+            <input id="chipSizeInput" type="number" value="140" style="width:100px;padding:6px" />
             <label class="small">Tempo de destaque (ms)</label>
             <input id="highlightMsInput" type="number" value="5000" style="width:100px;padding:6px" />
             <label class="small">Cores das letras (B I N G O)</label>
@@ -169,6 +182,8 @@
   let picked = new Set();
   let highlightMs = 5000;
   let bigFont = 48;
+  let chipFont = 30;
+  let chipSize = 140;
   let letterColors = ['#ff6b6b','#ff8c42','#ffd166','#6be4b8','#4dabf7'];
   let bingoName = document.title || 'Bingo local';
 
@@ -221,6 +236,8 @@
           highlightMs: highlightMs,
           bigFont: bigFont
           ,letterColors: letterColors,
+          chipFont: chipFont,
+          chipSize: chipSize,
           bingoName: bingoName
           };
           localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
@@ -247,6 +264,8 @@
           if(state && state.theme) document.documentElement.setAttribute('data-theme', state.theme);
           if(state && state.highlightMs) highlightMs = state.highlightMs;
           if(state && state.bigFont) bigFont = state.bigFont;
+          if(state && state.chipFont) chipFont = state.chipFont;
+          if(state && state.chipSize) chipSize = state.chipSize;
           if(state && Array.isArray(state.letterColors) && state.letterColors.length>=5) letterColors = state.letterColors.slice(0,5);
           if(state && state.bingoName) { bingoName = state.bingoName; document.title = bingoName; try{ document.querySelector('header h1').textContent = bingoName; }catch(e){} }
         }catch(e){ console.warn('Falha ao carregar estado', e); }
@@ -287,16 +306,12 @@
         picked.add(num);
         const colorIndex = pickedOrder.length % PALETTE.length;
         pickedOrder.push({num: num, colorIndex: colorIndex});
-        applyMarked();
-        saveState();
-  // atualizar telão se aberto
-        try{ if(typeof bigScreenWin !== 'undefined' && bigScreenWin && !bigScreenWin.closed) renderBigScreen(); }catch(e){}
+    applyMarked();
+    saveState();
+    // atualizar telão se overlay local ou popup estiver aberto
+    try{ refreshTelao(); }catch(e){}
         // flash no telão quando sortear
-        try{ 
-          if(typeof bigScreenWin !== 'undefined' && bigScreenWin && !bigScreenWin.closed) {
-            showFullFlash(num);
-          }
-        }catch(e){ console.warn('Erro ao chamar showFullFlash', e); }
+        // no telão: apenas mostrar flash no painel principal
         
         // também mostrar flash no painel principal
         showMainScreenFlash(num);
@@ -308,7 +323,7 @@
         pickedOrder = pickedOrder.filter(i=>i.num !== num);
         applyMarked();
         saveState();
-        try{ if(typeof bigScreenWin !== 'undefined' && bigScreenWin && !bigScreenWin.closed) renderBigScreen(); }catch(e){}
+        try{ refreshTelao(); }catch(e){}
       }
 
       function renderPickedFooter(){
@@ -321,8 +336,10 @@
         label.style.minWidth = '200px';
         label.textContent = 'Últimas dezenas sorteadas:';
         pickedFooter.appendChild(label);
-        // mostrar em ordem: letter + num, muito grande
-        pickedOrder.forEach(item=>{
+        // mostrar em ordem: mais recente -> mais antigo
+        const list = pickedOrder.slice().reverse();
+        // criar chips lado a lado com tamanho configurável
+        list.forEach(item=>{
           const letter = getLetterForNumber(item.num);
           const chip = document.createElement('div');
           chip.className = 'pickedChip';
@@ -330,14 +347,22 @@
           const idx = Math.min(4, Math.floor((item.num-1)/15));
           const bgColor = (letterColors[idx]) ? letterColors[idx] : PALETTE[item.colorIndex % PALETTE.length];
           chip.style.background = bgColor;
-          chip.innerHTML = `<span class="letter">${letter}</span><span class="num">${item.num}</span>`;
+          const numSize = (chipFont && Number(chipFont)) ? Number(chipFont) : 30;
+          const size = (chipSize && Number(chipSize)) ? Number(chipSize) : 140;
+          chip.style.minWidth = size + 'px';
+          chip.style.minHeight = size + 'px';
+          chip.style.padding = Math.max(8, Math.floor(size * 0.12)) + 'px';
+          chip.innerHTML = `<span class="letter">${letter}</span><span class="num" style="font-size:${numSize}px">${item.num}</span>`;
           pickedFooter.appendChild(chip);
         });
       }
 
+      // utilitário: placeholder (telão removido) — mantemos função para compatibilidade
+      function refreshTelao(){ /* telão removido — nada a fazer */ }
+
       // salvar inputs quando mudam e atualizar telão
       [seriesInput, ticketValueInput, prizeInput].forEach(inp=>{
-        inp.addEventListener('input', ()=>{ saveState(); try{ if(typeof bigScreenWin !== 'undefined' && bigScreenWin && !bigScreenWin.closed) renderBigScreen(); }catch(e){} });
+        inp.addEventListener('input', ()=>{ saveState(); try{ refreshTelao(); }catch(e){} });
       });
 
       // tema
@@ -349,7 +374,7 @@
           saveState();
           // atualizar ícone
           themeBtn.textContent = next === 'dark' ? '🌙' : '☀️';
-          try{ if(typeof bigScreenWin !== 'undefined' && bigScreenWin && !bigScreenWin.closed) renderBigScreen(); }catch(e){}
+          try{ refreshTelao(); }catch(e){}
         });
       }
 
@@ -359,6 +384,8 @@
       const closeConfigBtn = document.getElementById('closeConfigBtn');
       const highlightMsInput = document.getElementById('highlightMsInput');
       const bigFontInput = document.getElementById('bigFontInput');
+  const chipFontInput = document.getElementById('chipFontInput');
+  const chipSizeInput = document.getElementById('chipSizeInput');
       if(configBtn){
         configBtn.addEventListener('click', ()=>{ bigFontInput.value = bigFont; highlightMsInput.value = highlightMs; bingoNameInput.value = bingoName || document.title; colorInputs.forEach((c,i)=>{ c.value = letterColors[i] || '#ffffff' }); configModal.style.display = 'flex'; });
       }
@@ -367,189 +394,28 @@
           configModal.style.display = 'none'; 
           highlightMs = Number(highlightMsInput.value) || highlightMs; 
           bigFont = Number(bigFontInput.value) || bigFont; 
+          chipFont = Number(chipFontInput.value) || chipFont;
           // salvar nome e cores
           bingoName = bingoNameInput.value || bingoName;
           document.title = bingoName; try{ document.querySelector('header h1').textContent = bingoName; }catch(e){}
           colorInputs.forEach((c,i)=>{ if(c && c.value) letterColors[i] = c.value });
-          saveState(); try{ if(typeof bigScreenWin !== 'undefined' && bigScreenWin && !bigScreenWin.closed) renderBigScreen(); }catch(e){} 
+          saveState(); try{ refreshTelao(); renderPickedFooter(); }catch(e){} 
         });
       }
 
-      // Telão (tela cheia com dezenas sorteadas)
-      let bigScreenWin = null;
-      const bigScreenBtn = document.getElementById('bigScreenBtn');
-      
-      function renderBigScreen(){
-        if(!bigScreenWin || bigScreenWin.closed) return;
-        const doc = bigScreenWin.document;
-        const theme = document.documentElement.getAttribute('data-theme');
-        const bg = theme === 'dark' ? '#071024' : '#ffffff';
-        const fg = theme === 'dark' ? '#e6eef8' : '#071124';
-        
-        doc.title = (bingoName || 'Bingo') + ' — Telão';
-        doc.body.style.margin = '0';
-        doc.body.style.background = bg;
-        doc.body.style.color = fg;
-        doc.body.style.fontFamily = 'Arial, Helvetica, sans-serif';
-        doc.body.innerHTML = '';
-        
-        // Header com informações
-        const header = doc.createElement('div');
-        header.style.cssText = `
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-          padding: 20px;
-          background: ${theme === 'dark' ? '#0a1a2e' : '#f8f9fa'};
-          border-bottom: 2px solid ${theme === 'dark' ? '#1a2332' : '#e9ecef'};
-        `;
-        header.innerHTML = `
-          <div style="font-size: 32px; font-weight: 900; color: ${fg}">
-            ${bingoName || 'Bingo'} — Telão
-          </div>
-          <div style="font-size: 18px; color: ${theme === 'dark' ? '#9aa4c4' : '#6c757d'};">
-            Série: ${seriesInput.value || 'N/A'} • Cartela: ${ticketValueInput.value || 'N/A'} • Prêmio: ${prizeInput.value || 'N/A'}
-          </div>
-        `;
-        doc.body.appendChild(header);
-
-        // Container principal
-        const container = doc.createElement('div');
-        container.style.cssText = `
-          display: flex;
-          flex-direction: column;
-          padding: 30px;
-          gap: 20px;
-          min-height: calc(100vh - 100px);
-        `;
-
-        // Título das dezenas sorteadas
-        const title = doc.createElement('div');
-        title.style.cssText = `
-          font-size: 28px;
-          font-weight: 900;
-          text-align: center;
-          margin-bottom: 20px;
-          color: ${fg};
-        `;
-        title.textContent = `Dezenas Sorteadas (${pickedOrder.length})`;
-        container.appendChild(title);
-
-        // Grid das dezenas sorteadas
-        if(pickedOrder.length > 0) {
-          const grid = doc.createElement('div');
-          grid.style.cssText = `
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
-            gap: 15px;
-            justify-items: center;
-            max-width: 100%;
-          `;
-
-          pickedOrder.forEach((item, index) => {
-            const letter = getLetterForNumber(item.num);
-            const letterIdx = Math.min(4, Math.floor((item.num-1)/15));
-            const bgColor = letterColors[letterIdx] || PALETTE[item.colorIndex % PALETTE.length];
-            
-            const chip = doc.createElement('div');
-            chip.style.cssText = `
-              display: flex;
-              flex-direction: column;
-              align-items: center;
-              justify-content: center;
-              background: ${bgColor};
-              color: white;
-              border-radius: 12px;
-              padding: 20px;
-              min-width: 100px;
-              min-height: 100px;
-              font-weight: 900;
-              box-shadow: 0 4px 12px rgba(0,0,0,0.15);
-              transition: transform 0.2s ease;
-              cursor: pointer;
-            `;
-            
-            chip.innerHTML = `
-              <div style="font-size: 24px; margin-bottom: 5px;">${letter}</div>
-              <div style="font-size: 32px;">${item.num}</div>
-            `;
-            
-            chip.addEventListener('mouseenter', () => {
-              chip.style.transform = 'scale(1.05)';
-            });
-            chip.addEventListener('mouseleave', () => {
-              chip.style.transform = 'scale(1)';
-            });
-            
-            // Adicionar evento de clique para destacar a dezena
-            chip.addEventListener('click', () => {
-              try{ 
-                if(bigScreenWin.opener && bigScreenWin.opener.bingoToggle) {
-                  bigScreenWin.opener.bingoToggle(item.num);
-                }
-              }catch(e){}
-            });
-            
-            grid.appendChild(chip);
-          });
-          
-          container.appendChild(grid);
-        } else {
-          // Mensagem quando não há dezenas sorteadas
-          const emptyMsg = doc.createElement('div');
-          emptyMsg.style.cssText = `
-            text-align: center;
-            font-size: 24px;
-            color: ${theme === 'dark' ? '#9aa4c4' : '#6c757d'};
-            padding: 60px 20px;
-          `;
-          emptyMsg.textContent = 'Nenhuma dezena sorteada ainda';
-          container.appendChild(emptyMsg);
-        }
-
-        // Footer com instruções
-        const footer = doc.createElement('div');
-        footer.style.cssText = `
-          text-align: center;
-          font-size: 16px;
-          color: ${theme === 'dark' ? '#9aa4c4' : '#6c757d'};
-          margin-top: 30px;
-          padding: 20px;
-          border-top: 1px solid ${theme === 'dark' ? '#1a2332' : '#e9ecef'};
-        `;
-        footer.innerHTML = `
-          <div>Pressione ESC para fechar • Clique em uma dezena para destacar</div>
-          <div style="margin-top: 10px; font-size: 14px;">
-            Última atualização: ${new Date().toLocaleTimeString('pt-BR')}
-          </div>
-        `;
-        container.appendChild(footer);
-
-        doc.body.appendChild(container);
-
-        // Adicionar event listeners para fechar com ESC
-        doc.addEventListener('keydown', (e) => {
-          if(e.key === 'Escape') {
-            bigScreenWin.close();
-          }
-        });
+      // atualizar chipFont ao digitar no input (live)
+      if(chipFontInput){
+        chipFontInput.addEventListener('input', ()=>{ chipFont = Number(chipFontInput.value) || chipFont; renderPickedFooter(); saveState(); });
+      }
+      if(chipSizeInput){
+        chipSizeInput.addEventListener('input', ()=>{ chipSize = Number(chipSizeInput.value) || chipSize; renderPickedFooter(); saveState(); });
       }
 
-      if(bigScreenBtn){
-        bigScreenBtn.addEventListener('click', ()=>{
-          if(!bigScreenWin || bigScreenWin.closed){
-            bigScreenWin = window.open('', '_blank', 'fullscreen=yes,scrollbars=yes,resizable=yes');
-            if(!bigScreenWin) return alert('Permita pop-ups para abrir o telão.');
-            bigScreenWin.document.title = 'Bingo — Telão';
-            // exposição global para outros escopos
-            window.bigScreenWin = bigScreenWin;
-          }
-          renderBigScreen();
-        });
-      }
+  // telão removido: todo o código relacionado a popup/overlay foi excluído
 
-      // expor função global para o telão chamar
-      window.bingoToggle = function(num){ if(picked.has(num)) removePicked(num); else addPicked(num); updateCount(); };
+      // botão do telão foi removido
+
+  // telão removido — não expomos mais bingoToggle global
 
       // mostra flash em tela cheia no painel principal
       function showMainScreenFlash(num){
@@ -601,58 +467,7 @@
         }catch(e){ console.warn('Erro ao mostrar flash no painel principal', e); }
       }
 
-      // mostra flash em fullscreen no telão com a cor do número e texto enorme
-      function showFullFlash(num){
-        if(!bigScreenWin || bigScreenWin.closed) return;
-        try{
-          const doc = bigScreenWin.document;
-          const colorIdx = pickedOrder.findIndex(x=>x.num===num);
-          // escolher cor da letra correspondente à dezena
-          const letterIdx = Math.min(4, Math.floor((num-1)/15));
-          const bg = (letterColors[letterIdx]) ? letterColors[letterIdx] : ((colorIdx >= 0) ? PALETTE[colorIdx % PALETTE.length] : PALETTE[(pickedOrder.length-1) % PALETTE.length]);
-          const letter = getLetterForNumber(num);
-          
-          // criar overlay de tela cheia
-          const overlayEl = doc.createElement('div');
-          overlayEl.style.cssText = `
-            position: fixed;
-            top: 0;
-            left: 0;
-            width: 100vw;
-            height: 100vh;
-            background: ${bg};
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            z-index: 9999;
-            color: white;
-            cursor: pointer;
-          `;
-          
-          overlayEl.innerHTML = `
-            <div style="display: flex; align-items: center; gap: 20px; color: white;">
-              <div style="font-size: ${Math.max(200, bigFont * 4)}px; font-weight: 900; text-shadow: 0 4px 8px rgba(0,0,0,0.3);">
-                ${letter}
-              </div>
-              <div style="font-size: ${Math.max(200, bigFont * 4)}px; font-weight: 900; text-shadow: 0 4px 8px rgba(0,0,0,0.3);">
-                ${num}
-              </div>
-            </div>
-          `;
-          
-          // Adicionar evento de clique para fechar
-          overlayEl.addEventListener('click', () => {
-            try { overlayEl.remove(); } catch(e) {}
-          });
-          
-          doc.body.appendChild(overlayEl);
-          
-          // remover após highlightMs automaticamente
-          setTimeout(()=>{ 
-            try { overlayEl.remove(); } catch(e) {}
-          }, highlightMs);
-        }catch(e){ console.warn('Erro ao mostrar full flash', e); }
-      }
+      // função showFullFlash removida (telão excluído)
 
       function getLetterForNumber(n){
         // tradicionalmente B:1-15 I:16-30 N:31-45 G:46-60 O:61-75
@@ -676,7 +491,7 @@
           applyMarked();
           updateCount();
           saveState();
-          try{ if(typeof bigScreenWin !== 'undefined' && bigScreenWin && !bigScreenWin.closed) renderBigScreen(); }catch(e){}
+          try{ refreshTelao(); }catch(e){}
         }
       });
 
@@ -688,6 +503,9 @@
   renderGrid();
   applyMarked();
   updateCount();
+  // aplicar valor do chipFont no input de config (se presente)
+  try{ if(chipFontInput) chipFontInput.value = chipFont; }catch(e){}
+  try{ if(chipSizeInput) chipSizeInput.value = chipSize; }catch(e){}
   // ajustar ícone do botão tema
   try{ if(themeBtn){ const t = document.documentElement.getAttribute('data-theme'); themeBtn.textContent = t === 'dark' ? '🌙' : '☀️'; } }catch(e){}
   // salvar estado sempre que marcar
