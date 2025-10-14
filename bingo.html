@@ -136,10 +136,6 @@
         </div>
       </div>
 
-  <div class="overlay" id="overlay" role="dialog" aria-modal="true">
-    <div class="big" id="overlayNumber">1</div>
-    <small id="overlayLetter">B</small>
-  </div>
 
   
 
@@ -152,9 +148,6 @@
     (function(){
   const gridEl = document.getElementById('grid');
   const pickedFooter = document.getElementById('pickedFooter');
-  const overlay = document.getElementById('overlay');
-  const overlayNumber = document.getElementById('overlayNumber');
-  const overlayLetter = document.getElementById('overlayLetter');
   const pickedCountEl = document.getElementById('pickedCount');
   const resetBtn = document.getElementById('resetBtn');
   const editLettersBtn = document.getElementById('editLettersBtn');
@@ -173,7 +166,6 @@
   // paleta simples (é usada também em inline style dos chips)
   const PALETTE = ['#ff6b6b','#ff8c42','#ffd166','#6be4b8','#4dabf7','#6f42c1','#f45b9b','#3ddc97','#ff9f1c','#00b4d8'];
 
-  let overlayTimer = null;
   let picked = new Set();
   let highlightMs = 5000;
   let bigFont = 48;
@@ -270,30 +262,11 @@
           return;
         }
 
-        // mostrar overlay grande
-        const letter = getLetterForNumber(num);
-        overlayNumber.textContent = num;
-        overlayLetter.textContent = letter + ' — número';
-        overlay.classList.add('show');
-        // marcar como temporariamente destacado
-        setPickedVisual(num, true);
-
-        // limpar timer anterior se houver
-        if(overlayTimer) clearTimeout(overlayTimer);
-
-        overlayTimer = setTimeout(()=>{
-          overlay.classList.remove('show');
-          // marca como sorteado (done)
-          addPicked(num);
-          updateCount();
-        }, 5000);
+        // marcar como sorteado imediatamente e mostrar flash colorido
+        addPicked(num);
+        updateCount();
       }
 
-      function setPickedVisual(num, on){
-        const cell = gridEl.querySelector(`[data-num='${num}']`);
-        if(!cell) return;
-        cell.classList.toggle('picked', !!on);
-      }
 
       function applyMarked(){
         for(let i=1;i<=75;i++){
@@ -319,7 +292,14 @@
   // atualizar telão se aberto
         try{ if(typeof bigScreenWin !== 'undefined' && bigScreenWin && !bigScreenWin.closed) renderBigScreen(); }catch(e){}
         // flash no telão quando sortear
-        try{ if(typeof bigScreenWin !== 'undefined' && bigScreenWin && !bigScreenWin.closed) showFullFlash(num); }catch(e){}
+        try{ 
+          if(typeof bigScreenWin !== 'undefined' && bigScreenWin && !bigScreenWin.closed) {
+            showFullFlash(num);
+          }
+        }catch(e){ console.warn('Erro ao chamar showFullFlash', e); }
+        
+        // também mostrar flash no painel principal
+        showMainScreenFlash(num);
       }
 
       function removePicked(num){
@@ -395,109 +375,170 @@
         });
       }
 
-      // Telão (janela separada com painel 5x15 interativo)
+      // Telão (tela cheia com dezenas sorteadas)
       let bigScreenWin = null;
       const bigScreenBtn = document.getElementById('bigScreenBtn');
+      
       function renderBigScreen(){
         if(!bigScreenWin || bigScreenWin.closed) return;
         const doc = bigScreenWin.document;
-        // aplicar tema no telão
-  const theme = document.documentElement.getAttribute('data-theme');
-  const bg = theme === 'dark' ? '#071024' : '#ffffff';
-  const fg = theme === 'dark' ? '#e6eef8' : '#071124';
-  doc.title = (bingoName || 'Bingo') + ' — Telão';
+        const theme = document.documentElement.getAttribute('data-theme');
+        const bg = theme === 'dark' ? '#071024' : '#ffffff';
+        const fg = theme === 'dark' ? '#e6eef8' : '#071124';
+        
+        doc.title = (bingoName || 'Bingo') + ' — Telão';
         doc.body.style.margin = '0';
         doc.body.style.background = bg;
         doc.body.style.color = fg;
+        doc.body.style.fontFamily = 'Arial, Helvetica, sans-serif';
         doc.body.innerHTML = '';
-        const style = doc.createElement('style');
-        style.textContent = `body{font-family:Arial,Helvetica,sans-serif} .row{display:flex;gap:8px;justify-content:center;padding:6px} .cell{flex:1 1 0;display:flex;align-items:center;justify-content:center;border-radius:8px;padding:18px 8px;font-weight:900;color:var(--fg);cursor:pointer;min-width:60px}`;
-        doc.head.appendChild(style);
-  const header = doc.createElement('div');
-        header.style.display = 'flex';
-        header.style.justifyContent = 'space-between';
-        header.style.alignItems = 'center';
-        header.style.padding = '16px';
-        header.innerHTML = `<div style="font-size:28px;font-weight:900">Sorteadas: ${pickedOrder.length}</div><div style="font-size:20px">Série: ${seriesInput.value || ''} • Cartela: ${ticketValueInput.value || ''} • Prêmio: ${prizeInput.value || ''}</div>`;
+        
+        // Header com informações
+        const header = doc.createElement('div');
+        header.style.cssText = `
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          padding: 20px;
+          background: ${theme === 'dark' ? '#0a1a2e' : '#f8f9fa'};
+          border-bottom: 2px solid ${theme === 'dark' ? '#1a2332' : '#e9ecef'};
+        `;
+        header.innerHTML = `
+          <div style="font-size: 32px; font-weight: 900; color: ${fg}">
+            ${bingoName || 'Bingo'} — Telão
+          </div>
+          <div style="font-size: 18px; color: ${theme === 'dark' ? '#9aa4c4' : '#6c757d'};">
+            Série: ${seriesInput.value || 'N/A'} • Cartela: ${ticketValueInput.value || 'N/A'} • Prêmio: ${prizeInput.value || 'N/A'}
+          </div>
+        `;
         doc.body.appendChild(header);
+
+        // Container principal
         const container = doc.createElement('div');
-        container.style.display = 'flex';
-        container.style.flexDirection = 'column';
-        container.style.padding = '18px';
-        container.style.gap = '10px';
+        container.style.cssText = `
+          display: flex;
+          flex-direction: column;
+          padding: 30px;
+          gap: 20px;
+          min-height: calc(100vh - 100px);
+        `;
 
-        // rows: create a left column for letters and a right area with 15-number rows per letter
-        const panel = doc.createElement('div');
-        panel.style.display = 'flex';
-        panel.style.gap = '12px';
-        panel.style.alignItems = 'flex-start';
+        // Título das dezenas sorteadas
+        const title = doc.createElement('div');
+        title.style.cssText = `
+          font-size: 28px;
+          font-weight: 900;
+          text-align: center;
+          margin-bottom: 20px;
+          color: ${fg};
+        `;
+        title.textContent = `Dezenas Sorteadas (${pickedOrder.length})`;
+        container.appendChild(title);
 
-        // left column: letters stacked vertically
-        const leftCol = doc.createElement('div');
-        leftCol.style.display = 'flex';
-        leftCol.style.flexDirection = 'column';
-        leftCol.style.gap = '10px';
+        // Grid das dezenas sorteadas
+        if(pickedOrder.length > 0) {
+          const grid = doc.createElement('div');
+          grid.style.cssText = `
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+            gap: 15px;
+            justify-items: center;
+            max-width: 100%;
+          `;
 
-        for(let r=0;r<5;r++){
-          const letterCell = doc.createElement('div');
-          letterCell.className = 'cell';
-          letterCell.style.background = 'transparent';
-          letterCell.style.color = fg;
-          letterCell.style.fontSize = '48px';
-          letterCell.style.fontWeight = '900';
-          letterCell.style.minWidth = '80px';
-          letterCell.style.display = 'flex';
-          letterCell.style.alignItems = 'center';
-          letterCell.style.justifyContent = 'center';
-          const letterText = (lettersValues[r] || ['B','I','N','G','O'][r]).toUpperCase();
-          letterCell.textContent = letterText;
-          // aplicar cor configurada
-          if(letterColors[r]) letterCell.style.color = letterColors[r];
-          leftCol.appendChild(letterCell);
-        }
-
-        // right column: numbers organized in 5 rows, each with 15 numbers
-        const rightCol = doc.createElement('div');
-        rightCol.style.display = 'flex';
-        rightCol.style.flexDirection = 'column';
-        rightCol.style.gap = '10px';
-        rightCol.style.flex = '1';
-
-        for(let r=0;r<5;r++){
-          const row = doc.createElement('div');
-          row.className = 'row';
-          for(let c=0;c<15;c++){
-            const n = r*15 + c + 1;
-            const isPicked = picked.has(n);
-            const colorIdx = pickedOrder.findIndex(x=>x.num===n);
-            const cell = doc.createElement('div');
-            cell.className = 'cell';
-            // quando não sorteado, cor de fundo neutra; quando sorteado, usar cor da letra correspondente
-            const letterIdx = Math.min(4, Math.floor((n-1)/15));
-            const pickBg = isPicked ? (letterColors[letterIdx] || PALETTE[colorIdx % PALETTE.length]) : (theme === 'dark' ? '#223147' : '#f0f3f8');
-            cell.style.background = pickBg;
-            cell.style.color = isPicked ? '#fff' : fg;
-            cell.style.fontSize = bigFont + 'px';
-            cell.textContent = `${n}`;
-            cell.addEventListener('click', ()=>{
-              try{ if(bigScreenWin.opener && bigScreenWin.opener.bingoToggle) bigScreenWin.opener.bingoToggle(n); }catch(e){}
+          pickedOrder.forEach((item, index) => {
+            const letter = getLetterForNumber(item.num);
+            const letterIdx = Math.min(4, Math.floor((item.num-1)/15));
+            const bgColor = letterColors[letterIdx] || PALETTE[item.colorIndex % PALETTE.length];
+            
+            const chip = doc.createElement('div');
+            chip.style.cssText = `
+              display: flex;
+              flex-direction: column;
+              align-items: center;
+              justify-content: center;
+              background: ${bgColor};
+              color: white;
+              border-radius: 12px;
+              padding: 20px;
+              min-width: 100px;
+              min-height: 100px;
+              font-weight: 900;
+              box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+              transition: transform 0.2s ease;
+              cursor: pointer;
+            `;
+            
+            chip.innerHTML = `
+              <div style="font-size: 24px; margin-bottom: 5px;">${letter}</div>
+              <div style="font-size: 32px;">${item.num}</div>
+            `;
+            
+            chip.addEventListener('mouseenter', () => {
+              chip.style.transform = 'scale(1.05)';
             });
-            row.appendChild(cell);
-          }
-          rightCol.appendChild(row);
+            chip.addEventListener('mouseleave', () => {
+              chip.style.transform = 'scale(1)';
+            });
+            
+            // Adicionar evento de clique para destacar a dezena
+            chip.addEventListener('click', () => {
+              try{ 
+                if(bigScreenWin.opener && bigScreenWin.opener.bingoToggle) {
+                  bigScreenWin.opener.bingoToggle(item.num);
+                }
+              }catch(e){}
+            });
+            
+            grid.appendChild(chip);
+          });
+          
+          container.appendChild(grid);
+        } else {
+          // Mensagem quando não há dezenas sorteadas
+          const emptyMsg = doc.createElement('div');
+          emptyMsg.style.cssText = `
+            text-align: center;
+            font-size: 24px;
+            color: ${theme === 'dark' ? '#9aa4c4' : '#6c757d'};
+            padding: 60px 20px;
+          `;
+          emptyMsg.textContent = 'Nenhuma dezena sorteada ainda';
+          container.appendChild(emptyMsg);
         }
 
-        panel.appendChild(leftCol);
-        panel.appendChild(rightCol);
-        container.appendChild(panel);
+        // Footer com instruções
+        const footer = doc.createElement('div');
+        footer.style.cssText = `
+          text-align: center;
+          font-size: 16px;
+          color: ${theme === 'dark' ? '#9aa4c4' : '#6c757d'};
+          margin-top: 30px;
+          padding: 20px;
+          border-top: 1px solid ${theme === 'dark' ? '#1a2332' : '#e9ecef'};
+        `;
+        footer.innerHTML = `
+          <div>Pressione ESC para fechar • Clique em uma dezena para destacar</div>
+          <div style="margin-top: 10px; font-size: 14px;">
+            Última atualização: ${new Date().toLocaleTimeString('pt-BR')}
+          </div>
+        `;
+        container.appendChild(footer);
+
         doc.body.appendChild(container);
-  // nenhum footer persistente - o sorteado é exibido em tela cheia via showFullFlash
+
+        // Adicionar event listeners para fechar com ESC
+        doc.addEventListener('keydown', (e) => {
+          if(e.key === 'Escape') {
+            bigScreenWin.close();
+          }
+        });
       }
 
       if(bigScreenBtn){
         bigScreenBtn.addEventListener('click', ()=>{
           if(!bigScreenWin || bigScreenWin.closed){
-            bigScreenWin = window.open('', '_blank', 'toolbar=0,location=0,menubar=0');
+            bigScreenWin = window.open('', '_blank', 'fullscreen=yes,scrollbars=yes,resizable=yes');
             if(!bigScreenWin) return alert('Permita pop-ups para abrir o telão.');
             bigScreenWin.document.title = 'Bingo — Telão';
             // exposição global para outros escopos
@@ -510,6 +551,56 @@
       // expor função global para o telão chamar
       window.bingoToggle = function(num){ if(picked.has(num)) removePicked(num); else addPicked(num); updateCount(); };
 
+      // mostra flash em tela cheia no painel principal
+      function showMainScreenFlash(num){
+        try{
+          const colorIdx = pickedOrder.findIndex(x=>x.num===num);
+          const letterIdx = Math.min(4, Math.floor((num-1)/15));
+          const bg = (letterColors[letterIdx]) ? letterColors[letterIdx] : ((colorIdx >= 0) ? PALETTE[colorIdx % PALETTE.length] : PALETTE[(pickedOrder.length-1) % PALETTE.length]);
+          const letter = getLetterForNumber(num);
+          
+          // criar overlay de tela cheia no painel principal
+          const overlayEl = document.createElement('div');
+          overlayEl.style.cssText = `
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            background: ${bg};
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 9999;
+            color: white;
+            cursor: pointer;
+          `;
+          
+          overlayEl.innerHTML = `
+            <div style="display: flex; align-items: center; gap: 20px; color: white;">
+              <div style="font-size: ${Math.max(200, bigFont * 4)}px; font-weight: 900; text-shadow: 0 4px 8px rgba(0,0,0,0.3);">
+                ${letter}
+              </div>
+              <div style="font-size: ${Math.max(200, bigFont * 4)}px; font-weight: 900; text-shadow: 0 4px 8px rgba(0,0,0,0.3);">
+                ${num}
+              </div>
+            </div>
+          `;
+          
+          // Adicionar evento de clique para fechar
+          overlayEl.addEventListener('click', () => {
+            try { overlayEl.remove(); } catch(e) {}
+          });
+          
+          document.body.appendChild(overlayEl);
+          
+          // remover após highlightMs automaticamente
+          setTimeout(()=>{ 
+            try { overlayEl.remove(); } catch(e) {}
+          }, highlightMs);
+        }catch(e){ console.warn('Erro ao mostrar flash no painel principal', e); }
+      }
+
       // mostra flash em fullscreen no telão com a cor do número e texto enorme
       function showFullFlash(num){
         if(!bigScreenWin || bigScreenWin.closed) return;
@@ -520,14 +611,46 @@
           const letterIdx = Math.min(4, Math.floor((num-1)/15));
           const bg = (letterColors[letterIdx]) ? letterColors[letterIdx] : ((colorIdx >= 0) ? PALETTE[colorIdx % PALETTE.length] : PALETTE[(pickedOrder.length-1) % PALETTE.length]);
           const letter = getLetterForNumber(num);
-          // criar overlay
+          
+          // criar overlay de tela cheia
           const overlayEl = doc.createElement('div');
-          overlayEl.className = 'telao-full';
-          overlayEl.style.background = bg;
-          overlayEl.innerHTML = `<div style="text-align:center;color:#fff"><div style="font-size:${bigFont*2}px;font-weight:900">${letter}</div><div style="font-size:${bigFont*2}px;font-weight:900;margin-top:8px">${num}</div></div>`;
+          overlayEl.style.cssText = `
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            background: ${bg};
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 9999;
+            color: white;
+            cursor: pointer;
+          `;
+          
+          overlayEl.innerHTML = `
+            <div style="display: flex; align-items: center; gap: 20px; color: white;">
+              <div style="font-size: ${Math.max(200, bigFont * 4)}px; font-weight: 900; text-shadow: 0 4px 8px rgba(0,0,0,0.3);">
+                ${letter}
+              </div>
+              <div style="font-size: ${Math.max(200, bigFont * 4)}px; font-weight: 900; text-shadow: 0 4px 8px rgba(0,0,0,0.3);">
+                ${num}
+              </div>
+            </div>
+          `;
+          
+          // Adicionar evento de clique para fechar
+          overlayEl.addEventListener('click', () => {
+            try { overlayEl.remove(); } catch(e) {}
+          });
+          
           doc.body.appendChild(overlayEl);
-          // remover após highlightMs
-          setTimeout(()=>{ try{ overlayEl.remove(); }catch(e){} }, highlightMs);
+          
+          // remover após highlightMs automaticamente
+          setTimeout(()=>{ 
+            try { overlayEl.remove(); } catch(e) {}
+          }, highlightMs);
         }catch(e){ console.warn('Erro ao mostrar full flash', e); }
       }
 
@@ -559,15 +682,6 @@
 
   // as letras agora são inputs embutidos nas células da primeira coluna; os listeners são adicionados em renderGrid()
 
-      // click no overlay fecha mais cedo e marca
-      overlay.addEventListener('click', ()=>{
-        if(overlayTimer) clearTimeout(overlayTimer);
-        overlay.classList.remove('show');
-        // marcar o número já mostrado
-        const num = Number(overlayNumber.textContent);
-        addPicked(num);
-        updateCount();
-      });
 
   // iniciar
   loadState();
