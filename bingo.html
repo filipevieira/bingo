@@ -259,6 +259,13 @@
       bingoName: DEFAULTS.bingoName || document.title || 'Bingo local'
     };
 
+    // Debounce helper to reduce localStorage writes
+    let saveStateTimeout = null;
+    function debouncedSaveState(){
+      if(saveStateTimeout) clearTimeout(saveStateTimeout);
+      saveStateTimeout = setTimeout(()=>{ saveState(); }, 200);
+    }
+
     // carregar estado
     function loadState(){
       try{
@@ -278,8 +285,6 @@
         if(typeof s.chipSize === 'number') state.chipSize = s.chipSize;
         if(typeof s.chipFont === 'number') state.chipFont = s.chipFont;
         if(typeof s.bingoName === 'string') state.bingoName = s.bingoName;
-  if(typeof s.selectedChipColor === 'string') state.selectedChipColor = s.selectedChipColor;
-  if(typeof s.onlyShowLast === 'boolean') state.onlyShowLast = s.onlyShowLast;
       }catch(e){ console.warn('Erro ao carregar estado', e); }
     }
 
@@ -348,21 +353,25 @@
         el.setAttribute('aria-pressed','true');
         showTelao(num);
       }
-      saveState();
+      debouncedSaveState();
       updatePickedFooter();
     }
 
     function updatePickedFooter(){
-      pickedFooter.innerHTML = '';
+      const fragment = document.createDocumentFragment();
       // mostrar mais recente primeiro
-  let list = (state.footerOrder === 'oldest') ? state.pickedOrder.slice() : state.pickedOrder.slice().reverse();
+  let list = (state.footerOrder === 'oldest') ? state.pickedOrder : [...state.pickedOrder].reverse();
   if(state.onlyShowLast){ list = list.slice(0,1); }
       const label = document.createElement('div');
       label.style.fontSize = '14px';
       label.style.color = 'var(--muted)';
       label.style.minWidth = '200px';
       label.textContent = 'Últimas dezenas sorteadas:';
-      pickedFooter.appendChild(label);
+      fragment.appendChild(label);
+
+      const mostRecent = state.pickedOrder[state.pickedOrder.length-1];
+      const chipSizePx = (state.chipSize || 96) + 'px';
+      const chipFontPx = (state.chipFont || 20) + 'px';
 
       list.forEach(num=>{
         const idx = Math.min(4, Math.floor((num-1)/15));
@@ -370,22 +379,21 @@
         chip.className = 'pickedChip';
         // por padrão usar a cor da letra; porém se este chip for o mais recente e houver selectedChipColor, usar destaque
         const defaultBg = (state.letterColors && state.letterColors[idx]) ? state.letterColors[idx] : '#666';
-        let bg = defaultBg;
-        const mostRecent = (state.footerOrder === 'oldest') ? state.pickedOrder[state.pickedOrder.length-1] : state.pickedOrder[0];
-        // Note: quando invertido (recent), list[0] é o mais recente
-        if(state.selectedChipColor && num === mostRecent){ bg = state.selectedChipColor; }
+        let bg = (state.selectedChipColor && num === mostRecent) ? state.selectedChipColor : defaultBg;
         chip.style.background = bg;
-        chip.style.minWidth = (state.chipSize || 96) + 'px';
-        chip.style.height = (state.chipSize || 96) + 'px';
-        chip.style.fontSize = (state.chipFont || 20) + 'px';
+        chip.style.minWidth = chipSizePx;
+        chip.style.height = chipSizePx;
+        chip.style.fontSize = chipFontPx;
         chip.style.display = 'inline-flex';
         chip.style.flexDirection = 'column';
         chip.style.justifyContent = 'center';
         chip.style.alignItems = 'center';
         chip.innerHTML = `<div class="letter">${(state.letters[idx]||DEFAULTS.letters[idx]).toUpperCase()}</div><div class="num">${num}</div>`;
-        pickedFooter.appendChild(chip);
+        fragment.appendChild(chip);
       });
 
+      pickedFooter.innerHTML = '';
+      pickedFooter.appendChild(fragment);
       if(pickedCountEl) pickedCountEl.textContent = state.pickedOrder.length;
     }
 
@@ -403,7 +411,7 @@
       state.picked = [];
       state.pickedOrder = [];
       pickedSet = new Set();
-      saveState();
+      saveState(); // Immediate save for reset
       try{ applySelectedColor(); }catch(e){}
       renderGrid();
     }
@@ -412,29 +420,54 @@
 
     // sortear um número aleatório não marcado
     function drawRandom(){
-      const remaining = [];
-      for(let i=1;i<=75;i++) if(!pickedSet.has(i)) remaining.push(i);
-      if(remaining.length===0){ alert('Todos os números já foram sorteados'); return; }
-      const choice = remaining[Math.floor(Math.random()*remaining.length)];
+      // Optimized: count remaining instead of building array
+      const totalNums = 75;
+      const remainingCount = totalNums - pickedSet.size;
+      if(remainingCount === 0){ alert('Todos os números já foram sorteados'); return; }
+      
+      // Pick the nth unpicked number
+      let targetIndex = Math.floor(Math.random() * remainingCount);
+      let choice = 0;
+      for(let i=1; i<=totalNums; i++){
+        if(!pickedSet.has(i)){
+          if(targetIndex === 0){
+            choice = i;
+            break;
+          }
+          targetIndex--;
+        }
+      }
+      
       // simular clique
       pickedSet.add(choice);
       state.picked = Array.from(pickedSet);
       state.pickedOrder.push(choice);
-      saveState();
+      debouncedSaveState();
       updatePickedFooter();
       // destacar na grade
       const el = gridEl.querySelector(`[data-num='${choice}']`);
-      if(el) el.classList.add('done');
+      if(el){ 
+        el.classList.add('done');
+        el.setAttribute('aria-pressed','true');
+      }
       showTelao(choice);
     }
 
     if(drawBtn) drawBtn.addEventListener('click', drawRandom);
+    
+    // Track blob URLs for cleanup
+    let telaoWindowUrl = null;
+    
     if(openTelaoBtn) openTelaoBtn.addEventListener('click', ()=>{
+      // Clean up previous URL if exists
+      if(telaoWindowUrl){ 
+        try{ URL.revokeObjectURL(telaoWindowUrl); }catch(e){}
+      }
       // criar conteúdo simples para a nova janela que escuta storage e mostra última dezena
   const html = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Telão</title><style>html,body{height:100%;margin:0;background:#03071a;color:white;display:flex;align-items:center;justify-content:center} .wrap{display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center} .letter{font-weight:900;font-size:96px} .num{font-weight:900;font-size:96px}</style></head><body><div class="wrap"><div class="letter" id="letter"></div><div class="num" id="num"></div></div><script>const STORAGE_KEY='${STORAGE_KEY}'; function renderFromStorage(){ try{ const raw=localStorage.getItem(STORAGE_KEY); if(!raw) return; const s=JSON.parse(raw); if(!s) return; const last = (s.pickedOrder && s.pickedOrder.length)? s.pickedOrder[s.pickedOrder.length-1] : null; if(last){ const idx=Math.min(4,Math.floor((last-1)/15)); const letters=s.letters||['B','I','N','G','O']; const colors=s.letterColors||['#ff6b6b','#ff8c42','#ffd166','#6be4b8','#4dabf7']; document.getElementById('letter').textContent=(letters[idx]||'').toUpperCase(); document.getElementById('num').textContent=last; document.body.style.background=colors[idx]||'#000'; } }catch(e){} } window.addEventListener('storage', renderFromStorage); renderFromStorage();<\/script></body></html>`;
       const blob = new Blob([html], { type: 'text/html' });
-      const url = URL.createObjectURL(blob);
-      window.open(url, '_blank');
+      telaoWindowUrl = URL.createObjectURL(blob);
+      window.open(telaoWindowUrl, '_blank');
     });
 
     // modal handlers
@@ -464,7 +497,7 @@
       if(selectedColorInput) state.selectedChipColor = selectedColorInput.value || state.selectedChipColor;
       if(onlyLastCheckbox) state.onlyShowLast = !!onlyLastCheckbox.checked;
       for(let i=0;i<5;i++){ if(colorInputs[i]) state.letterColors[i] = colorInputs[i].value; if(letterInputs[i]) state.letters[i] = letterInputs[i].value || state.letters[i]; }
-      saveState();
+      saveState(); // Immediate save for config changes
       try{ applySelectedColor(); }catch(e){}
       configModal.style.display = 'none';
       renderGrid();
@@ -486,11 +519,11 @@
     });
 
     // atualizar preview enquanto usuário ajusta chip size/font
-    if(chipSizeInput) chipSizeInput.addEventListener('input', ()=>{ const v = Number(chipSizeInput.value)||96; state.chipSize = v; updatePickedFooter(); });
-    if(chipFontInput) chipFontInput.addEventListener('input', ()=>{ const v = Number(chipFontInput.value)||20; state.chipFont = v; updatePickedFooter(); });
-  if(numFontInput) numFontInput.addEventListener('input', ()=>{ const v = Number(numFontInput.value)||50; state.numFont = v; /* atualizar apenas os cells visuais */ const cells = gridEl.querySelectorAll('.cell'); cells.forEach(c=>{ c.style.fontSize = (Math.max(10, v)) + 'px'; }); });
-  if(selectedColorInput) selectedColorInput.addEventListener('input', ()=>{ state.selectedChipColor = selectedColorInput.value || state.selectedChipColor; updatePickedFooter(); try{ applySelectedColor(); }catch(e){} });
-    if(onlyLastCheckbox) onlyLastCheckbox.addEventListener('change', ()=>{ state.onlyShowLast = !!onlyLastCheckbox.checked; updatePickedFooter(); });
+    if(chipSizeInput) chipSizeInput.addEventListener('input', ()=>{ const v = Number(chipSizeInput.value)||96; state.chipSize = v; requestAnimationFrame(updatePickedFooter); });
+    if(chipFontInput) chipFontInput.addEventListener('input', ()=>{ const v = Number(chipFontInput.value)||20; state.chipFont = v; requestAnimationFrame(updatePickedFooter); });
+  if(numFontInput) numFontInput.addEventListener('input', ()=>{ const v = Number(numFontInput.value)||50; state.numFont = v; /* atualizar apenas os cells visuais */ requestAnimationFrame(()=>{ const cells = gridEl.querySelectorAll('.cell'); cells.forEach(c=>{ c.style.fontSize = (Math.max(10, v)) + 'px'; }); }); });
+  if(selectedColorInput) selectedColorInput.addEventListener('input', ()=>{ state.selectedChipColor = selectedColorInput.value || state.selectedChipColor; requestAnimationFrame(()=>{ updatePickedFooter(); try{ applySelectedColor(); }catch(e){} }); });
+    if(onlyLastCheckbox) onlyLastCheckbox.addEventListener('change', ()=>{ state.onlyShowLast = !!onlyLastCheckbox.checked; requestAnimationFrame(updatePickedFooter); });
     const autoCountInput = document.getElementById('autoCountInput');
     const autoIntervalInput = document.getElementById('autoIntervalInput');
 
@@ -532,15 +565,18 @@
         const bgColor = (state.letterColors && state.letterColors[idx]) ? state.letterColors[idx] : '#222';
         telaoLetter.textContent = (state.letters[idx]||DEFAULTS.letters[idx]).toUpperCase();
         telaoNumber.textContent = num;
-        telaoLetter.style.fontSize = `${Math.max(48, state.bigFont)}px`;
-        telaoNumber.style.fontSize = `${Math.max(48, state.bigFont)}px`;
+        const fontSize = `${Math.max(48, state.bigFont)}px`;
+        telaoLetter.style.fontSize = fontSize;
+        telaoNumber.style.fontSize = fontSize;
 
         // escolha de background suave: aplicar um degradê baseado na cor
         telaoFull.style.background = `linear-gradient(180deg, rgba(11,12,16,0.18), rgba(11,12,16,0.28)), ${bgColor}`;
         telaoFull.style.display = 'flex';
 
         if(telaoTimeout) clearTimeout(telaoTimeout);
-        telaoTimeout = setTimeout(()=>{ telaoFull.style.display = 'none'; renderGrid(); }, state.highlightMs || DEFAULTS.highlightMs);
+        telaoTimeout = setTimeout(()=>{ 
+          telaoFull.style.display = 'none';
+        }, state.highlightMs || DEFAULTS.highlightMs);
       }catch(e){ console.warn('Erro no showTelao', e); }
     }
 
@@ -601,7 +637,7 @@
         if(typeof parsed.bingoName === 'string') state.bingoName = parsed.bingoName;
         // recompute pickedSet
         pickedSet = new Set(state.picked || state.pickedOrder || []);
-        saveState();
+        saveState(); // Immediate save for import
   try{ applySelectedColor(); }catch(e){}
         renderGrid();
         alert('Importação concluída');
