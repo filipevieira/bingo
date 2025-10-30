@@ -575,10 +575,7 @@
 
         if(telaoTimeout) clearTimeout(telaoTimeout);
         telaoTimeout = setTimeout(()=>{ 
-          telaoFull.style.display = 'none'; 
-          // Only re-render grid if cells need visual update
-          const needsUpdate = gridEl.querySelector(`[data-num='${num}']:not(.done)`);
-          if(needsUpdate) renderGrid();
+          telaoFull.style.display = 'none';
         }, state.highlightMs || DEFAULTS.highlightMs);
       }catch(e){ console.warn('Erro no showTelao', e); }
     }
